@@ -1,3 +1,23 @@
+# Dependencies
 /node_modules
-/.env
 /cloudflare/node_modules
+
+# Local Python environment
+/.venv
+__pycache__/
+*.py[cod]
+
+# Local secrets and tool config
+/.env
+/.mcp.json
+/.claude/settings.local.json
+
+# Build output
+/dist
+/cloudflare/.wrangler
+
+# Runtime output
+/uploads
+/reports
+/review-analysis-reports
+*.log

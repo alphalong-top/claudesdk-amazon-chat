@@ -3,11 +3,15 @@ interface Env {
   ChatProxy: DurableObjectNamespace;
   ASSETS: Fetcher;
 
-  // Secrets (set via wrangler secret put)
-  ANTHROPIC_API_KEY: string;
+  // Runtime keys
+  OPENAI_API_KEY: string;
+  CODEX_API_KEY: string;
   SORFTIME_API_KEY: string;
 
-  // Vars (set in wrangler.jsonc)
+  // Vars
+  AGENT_PROVIDER: string;
+  CODEX_MODEL: string;
   MODEL: string;
+  ANTHROPIC_API_KEY: string;
   ANTHROPIC_BASE_URL: string;
 }

@@ -13,13 +13,16 @@ RUN npm install
 
 COPY server/ ./server/
 COPY tsconfig.server.json ./
+COPY AGENTS.md ./
+COPY .agents/ ./.agents/
 COPY .claude/ ./.claude/
+COPY .codex/config.example.toml ./.codex/config.example.toml
 COPY entrypoint.sh ./
 RUN chmod +x entrypoint.sh
 
 COPY .env ./
 
-RUN mkdir -p uploads reports review-analysis-reports
+RUN mkdir -p uploads reports review-analysis-reports category-reports keyword-reports product-research-reports
 
 EXPOSE 3000
 

@@ -1,171 +1,97 @@
-# Amazon-Chat Cloudflare 上线操作文档
+# AmazonChat Cloudflare 上线操作文档
 
 ## 前提条件
 
-1. **Cloudflare 账户** — https://dash.cloudflare.com/sign-up
-2. **Node.js 18+**
+1. Cloudflare 账户。
+2. Node.js 18+。
+3. 默认 Codex 后端需要 `OPENAI_API_KEY`，或可用的 Codex CLI 认证环境。
+4. Amazon 数据调研需要 Sorftime MCP key。
 
-> 不需要本地安装 Docker。容器镜像由 Cloudflare 在其基础设施上构建。
+> 本地 `wrangler dev` 需要 Docker；线上 `wrangler deploy` 由 Cloudflare 构建容器镜像。
 
----
+## 架构
 
-## 一、架构说明
-
+```text
+用户浏览器 <-WebSocket-> Cloudflare Worker / Durable Object
+  -> sandbox.fetch()
+  -> Docker container
+  -> Express + Agent backend selector
+  -> Codex backend (default) / Claude backend (compatibility)
+  -> .agents/skills + Python scripts + Sorftime MCP
 ```
-用户浏览器 ←WebSocket→ Cloudflare Worker (DO) ←sandbox.fetch(WS)→ Docker 容器
-                                                                               │
-                                                                    Express + claude-agent-sdk
-                                                                    + Python 脚本 + Skills
-```
 
-**所有配置（API Key 等）通过 `.env` 文件打包进 Docker 镜像**，不需要 `wrangler secret put`。
+## .env 配置
 
----
-
-## 二、上线步骤
-
-### Step 1: 确认 .env 文件
-
-确保 `amazon-chat/.env` 文件存在且包含正确的配置：
+默认 Codex：
 
 ```env
-ANTHROPIC_API_KEY=sk-你的key
-ANTHROPIC_BASE_URL=https://api.deepseek.com/anthropic
-MODEL=deepseek-v4-flash
-TIKHUB_TOKEN=你的Sorftime-Key
+AGENT_PROVIDER=codex
+OPENAI_API_KEY=your-openai-api-key
+CODEX_MODEL=gpt-5.4
+TIKHUB_TOKEN=your-sorftime-mcp-key
 PORT=3000
 ```
 
-> `.env` 文件会被打包进 Docker 镜像，不会提交到 git（已在 .gitignore 中）。
+Claude 兼容模式：
 
-### Step 2: 构建前端
+```env
+AGENT_PROVIDER=claude
+ANTHROPIC_API_KEY=your-anthropic-or-compatible-key
+ANTHROPIC_BASE_URL=https://api.deepseek.com/anthropic
+MODEL=deepseek-v4-flash
+TIKHUB_TOKEN=your-sorftime-mcp-key
+PORT=3000
+```
+
+`.env` 不提交 git。容器启动时 `entrypoint.sh` 会根据 `TIKHUB_TOKEN` 生成 `.mcp.json` 和 `.codex/config.toml`。
+
+## 部署步骤
 
 ```bash
 cd amazon-chat
 npm install
 npm run build
-```
-
-### Step 3: 安装 Worker 依赖
-
-```bash
 cd cloudflare
 npm install
-```
-
-### Step 4: 部署
-
-```bash
-cd cloudflare
 npx wrangler deploy
 ```
 
-首次部署会构建 Docker 镜像（约 3-5 分钟）。
+首次部署需要等待容器镜像构建和启动。
 
-部署成功后输出：
-```
-Published amazon-chat (x.xx sec)
-  https://amazon-chat.<your-subdomain>.workers.dev
-```
+## 验证
 
-### Step 5: 等待容器就绪
+1. 打开 Worker URL。
+2. 页面右上角显示“已连接”。
+3. 请求 `/api/health`，确认：
+   - `env.provider` 为 `codex`。
+   - `env.hasProviderKey` 为 `true`。
+   - `env.hasSorftimeToken` 或 `env.hasMcpConfig` 为 `true`。
+4. 输入测试命令：`/review-analysis B000RHMWBQ US`。
 
-首次部署后等待 **2-3 分钟**，让容器镜像构建并启动。
+## 报告路径
 
-### Step 6: 验证
+Worker 需要代理这些容器路径：
 
-1. 打开 Worker URL
-2. 确认页面加载（前端 UI 出现）
-3. 确认 WebSocket 连接（右上角显示绿色"已连接"）
-4. 发送测试消息
-5. 测试技能：输入 `/amazon-analyse B07PWTJ4H1 US`
+- `/reports/`
+- `/review-analysis-reports/`
+- `/category-reports/`
+- `/keyword-reports/`
+- `/product-research-reports/`
 
----
+## 常见问题
 
-## 三、环境变量说明
+### WebSocket 显示断开
 
-| 变量 | 说明 | 从哪来 |
-|------|------|--------|
-| `ANTHROPIC_API_KEY` | DeepSeek/Anthropic API Key | `.env` 文件 |
-| `ANTHROPIC_BASE_URL` | API 基础 URL | `.env` 文件 |
-| `MODEL` | 模型名称 | `.env` 文件 |
-| `TIKHUB_TOKEN` | Sorftime 市场 API Key | `.env` 文件 |
-| `PORT` | 服务端口（固定 3000） | `.env` 文件 |
+容器可能还在启动。等待 1-2 分钟后刷新页面。
 
-**不需要 `wrangler secret put`。** 所有配置通过 `.env` 文件管理。
+### Codex 提示认证失败
 
----
+检查 `.env` 是否包含 `OPENAI_API_KEY`，或确认 Codex CLI 在容器环境里可认证。
 
-## 四、更新部署
+### Sorftime 数据获取失败
 
-当代码有修改时：
+检查 `TIKHUB_TOKEN` 是否有效。容器启动日志应出现 `.mcp.json generated` 和 `.codex/config.toml generated`。
 
-```bash
-cd amazon-chat
-npm run build                  # 重新构建前端
-cd cloudflare
-npx wrangler deploy            # 重新部署（会重建容器镜像）
-```
+### 报告文件丢失
 
-如果只改了前端（`src/`），不改后端（`server/`）或配置（`.env`），部署会更快。
-
-如果改了 `.env` 配置，必须重新部署才能生效。
-
----
-
-## 五、查看日志
-
-```bash
-cd cloudflare
-npx wrangler tail
-```
-
-实时查看 Worker 和容器的日志输出。
-
----
-
-## 六、常见问题
-
-### Q: 页面加载了但 WebSocket 显示"断开"？
-容器可能还在启动中。等待 1-2 分钟后刷新页面。首次请求会触发容器启动。
-
-### Q: 报告文件丢失？
-容器文件系统是临时的。容器重启后 `reports/` 和 `uploads/` 目录会清空。生产环境建议迁移到 R2 存储。
-
-### Q: Python 脚本执行失败？
-容器内已安装 `python3`、`requests`、`openpyxl`。如需额外包，修改 `Dockerfile` 中的 `pip3 install` 行后重新部署。
-
-### Q: 如何换 API Key？
-修改 `.env` 文件中的值，然后重新执行 `npx wrangler deploy`。
-
-### Q: 本地如何测试？
-需要安装 Docker Desktop，然后：
-```bash
-cd amazon-chat && npm run build
-cd cloudflare && npm run dev
-# 访问 http://localhost:8787
-```
-
----
-
-## 七、费用估算
-
-| 资源 | 免费额度 | 说明 |
-|------|---------|------|
-| Workers 请求 | 100,000 次/天 | 足够开发测试 |
-| Durable Objects | 100万请求/月 | WebSocket 连接 |
-| 容器运行时间 | 按用量计费 | 测试阶段费用极低 |
-
----
-
-## 八、一键部署（从项目根目录）
-
-```bash
-cd amazon-chat
-
-# 1. 确认 .env 配置正确
-cat .env
-
-# 2. 构建前端 + 安装 Worker 依赖 + 部署
-npm run build && cd cloudflare && npm install && npx wrangler deploy
-```
+Cloudflare Sandbox 容器文件系统是临时的。生产环境建议迁移到 R2 或其他持久存储。

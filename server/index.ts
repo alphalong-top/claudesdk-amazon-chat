@@ -2,7 +2,9 @@ import express from "express";
 import { createServer } from "http";
 import { WebSocketServer, WebSocket } from "ws";
 import multer from "multer";
-import { AgentSession, SDKMessage } from "./agent-client.js";
+import { AgentSession } from "./agent-client.js";
+import { getAgentRuntimeHealth } from "./agents/provider.js";
+import type { AgentMessage } from "./agents/types.js";
 import { fileLog } from "./logger.js";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -39,8 +41,11 @@ const sessions = new Map<string, Session>();
 const UPLOAD_DIR = path.resolve(process.cwd(), "uploads");
 const REPORTS_DIR = path.resolve(process.cwd(), "reports");
 const REVIEW_REPORTS_DIR = path.resolve(process.cwd(), "review-analysis-reports");
+const CATEGORY_REPORTS_DIR = path.resolve(process.cwd(), "category-reports");
+const KEYWORD_REPORTS_DIR = path.resolve(process.cwd(), "keyword-reports");
+const PRODUCT_RESEARCH_REPORTS_DIR = path.resolve(process.cwd(), "product-research-reports");
 
-[UPLOAD_DIR, REPORTS_DIR, REVIEW_REPORTS_DIR].forEach((d) => {
+[UPLOAD_DIR, REPORTS_DIR, REVIEW_REPORTS_DIR, CATEGORY_REPORTS_DIR, KEYWORD_REPORTS_DIR, PRODUCT_RESEARCH_REPORTS_DIR].forEach((d) => {
   if (!fs.existsSync(d)) fs.mkdirSync(d, { recursive: true });
 });
 
@@ -72,19 +77,18 @@ function broadcast(session: Session, data: OutMessage) {
   }
 }
 
-function formatMessage(message: SDKMessage): OutMessage | null {
-  if (message.type === "assistant" && message.message) {
-    for (const block of message.message.content) {
-      if (block.type === "text" && block.text) {
-        return { type: "assistant_message", content: block.text };
-      }
-      if (block.type === "tool_use") {
-        return { type: "tool_use", toolName: block.name, toolInput: block.input };
-      }
-    }
+function formatMessage(message: AgentMessage): OutMessage | null {
+  if (message.type === "assistant" && message.content) {
+    return { type: "assistant_message", content: message.content };
+  }
+  if (message.type === "tool_use") {
+    return { type: "tool_use", toolName: message.toolName, toolInput: message.toolInput };
   }
   if (message.type === "result") {
-    return { type: "result", success: message.subtype === "success", cost: message.total_cost_usd, duration: message.duration_ms };
+    return { type: "result", success: message.success, cost: message.cost, duration: message.duration };
+  }
+  if (message.type === "error") {
+    return { type: "error", error: message.error || "unknown agent error" };
   }
   return null;
 }
@@ -139,6 +143,21 @@ function scanReports(): any[] {
     tree.push({ name: "review-analysis-reports", path: "review-analysis-reports", type: "directory", children: reviewReports });
   }
 
+  const categoryReports = scanDir(CATEGORY_REPORTS_DIR, CATEGORY_REPORTS_DIR);
+  if (categoryReports.length > 0) {
+    tree.push({ name: "category-reports", path: "category-reports", type: "directory", children: categoryReports });
+  }
+
+  const keywordReports = scanDir(KEYWORD_REPORTS_DIR, KEYWORD_REPORTS_DIR);
+  if (keywordReports.length > 0) {
+    tree.push({ name: "keyword-reports", path: "keyword-reports", type: "directory", children: keywordReports });
+  }
+
+  const productResearchReports = scanDir(PRODUCT_RESEARCH_REPORTS_DIR, PRODUCT_RESEARCH_REPORTS_DIR);
+  if (productResearchReports.length > 0) {
+    tree.push({ name: "product-research-reports", path: "product-research-reports", type: "directory", children: productResearchReports });
+  }
+
   return tree;
 }
 
@@ -149,14 +168,13 @@ const distPath = path.join(__dirname, "..");
 app.use(express.static(distPath));
 app.use("/reports", express.static(REPORTS_DIR));
 app.use("/review-analysis-reports", express.static(REVIEW_REPORTS_DIR));
+app.use("/category-reports", express.static(CATEGORY_REPORTS_DIR));
+app.use("/keyword-reports", express.static(KEYWORD_REPORTS_DIR));
+app.use("/product-research-reports", express.static(PRODUCT_RESEARCH_REPORTS_DIR));
 
 app.get("/api/sessions", (_req, res) => res.json([...sessions.keys()]));
 app.get("/api/health", (_req, res) => {
-  res.json({ status: "ok", sessions: sessions.size, env: {
-    MODEL: process.env.MODEL || "(not set)",
-    BASE_URL: process.env.ANTHROPIC_BASE_URL || "(not set)",
-    HAS_KEY: !!process.env.ANTHROPIC_API_KEY,
-  }});
+  res.json({ status: "ok", sessions: sessions.size, env: getAgentRuntimeHealth() });
 });
 
 app.get("/api/files", (_req, res) => {

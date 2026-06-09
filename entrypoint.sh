@@ -8,6 +8,7 @@ set +a
 
 # Generate .mcp.json from TIKHUB_TOKEN (Sorftime API Key)
 if [ -n "$TIKHUB_TOKEN" ]; then
+  mkdir -p .codex
   cat > .mcp.json << MCPEOF
 {
   "mcpServers": {
@@ -18,6 +19,14 @@ if [ -n "$TIKHUB_TOKEN" ]; then
 }
 MCPEOF
   echo "[entrypoint] .mcp.json generated"
+
+  cat > .codex/config.toml << CODEXEOF
+[mcp_servers.sorftime]
+url = "https://mcp.sorftime.com?key=${TIKHUB_TOKEN}"
+startup_timeout_sec = 20
+tool_timeout_sec = 120
+CODEXEOF
+  echo "[entrypoint] .codex/config.toml generated"
 fi
 
 echo "[entrypoint] Starting server on port ${PORT:-3000}..."

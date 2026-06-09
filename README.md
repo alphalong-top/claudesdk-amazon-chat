@@ -1,155 +1,140 @@
-# AmazonChat — AI 亚马逊卖家调研助手
+# AmazonChat - AI 亚马逊卖家调研助手
 
-基于 **Claude Agent SDK** 构建的 AI 亚马逊卖家调研 Web 应用。用户通过自然语言对话即可调用 5 个专业运营技能，完成竞品分析、品类选品、关键词调研、选品决策、评论分析等全链路工作。
+AmazonChat 是一个聊天式 Amazon 选品和竞品调研工具。默认使用 **Codex** 作为 Agent 后端，同时保留 **Claude Agent SDK** 兼容模式。用户在网页里输入命令或自然语言，Agent 会调用 Amazon skills、Sorftime MCP 和本地 Python 脚本生成报告。
 
 ## 架构
 
-```
+```text
 用户浏览器 (React + Tailwind)
-    ↕ WebSocket + REST API
+    <-> WebSocket + REST API
 Express Server (port 3005)
-    ↕ Claude Agent SDK
-Claude AI + 5 Amazon Skills
-    ↕ Bash (curl)
-Sorftime MCP API (34个数据接口)
+    <-> Agent backend selector
+Codex backend (default) / Claude Agent SDK backend (compatibility)
+    <-> .agents/skills + Python scripts
+    <-> Sorftime MCP API
 ```
 
 ## 核心功能
 
-- **竞品分析** — 输入 ASIN，对竞品 Listing 进行四维穿透分析（文案逻辑、产品表现、评论洞察、市场动态）
-- **品类选品** — 五维评分模型分析品类市场机会（市场规模、增长潜力、竞争烈度、进入壁垒、利润空间）
-- **关键词调研** — 2000+ 关键词深度采集 + LLM 8 维度智能分类
-- **选品决策** — 两阶段深度选品（数据采集 + LLM 分析决策）
-- **评论分析** — 差评痛点分类、6 维分析、改进建议和客服回复模板
-- **文件上传** — 支持 CSV、Excel、TXT、MD
-- **报告文件树** — 左侧边栏实时展示生成的报告目录结构
-- **执行日志** — 右侧面板显示工具调用实时状态
+- **竞品分析**：输入 ASIN，对 Listing、评论、关键词和市场动态做四维分析。
+- **评论分析**：聚类差评痛点、退货原因、改进建议和客服模板。
+- **关键词调研**：采集并分类 2000+ 关键词，输出 Markdown、CSV 和 HTML。
+- **品类选品**：用五维评分模型分析类目市场机会。
+- **深度选品决策**：围绕关键词/品类做数据采集、VOC、壁垒和进入建议。
+- **报告文件树**：网页左侧展示 `reports/`、`review-analysis-reports/`、`category-reports/`、`keyword-reports/`、`product-research-reports/`。
 
-## 5 个专业技能
+## 命令
 
-| 技能 | 触发命令 | 说明 | 输出 |
-|------|----------|------|------|
-| amazon-analyse | `/amazon-analyse {ASIN} {站点}` | 竞品四维穿透分析 | Markdown 报告 |
-| category-selection | `/category-selection {品类} {站点}` | 五维评分品类选品 | MD + HTML + Excel |
-| keyword-research | `/keyword-research {ASIN} {站点}` | 2000+ 关键词采集分类 | MD + CSV + HTML |
-| product-research | `/product-research {关键词} {站点}` | LLM 驱动深度选品 | JSON + HTML |
-| review-analysis | `/review-analysis {ASIN} {站点}` | 差评痛点分析 | MD + JSON |
+| 功能 | 命令 |
+|---|---|
+| 竞品分析 | `/amazon-analyse {ASIN} {站点}` |
+| 评论分析 | `/review-analysis {ASIN} {站点}` |
+| 关键词调研 | `/keyword-research {ASIN} {站点}` |
+| 品类选品 | `/category-selection {品类或nodeId} {站点} --limit N` |
+| 深度选品 | `/product-research "{关键词}" {站点}` |
 
-## 数据源：Sorftime MCP API
+支持站点：`US`, `GB`, `DE`, `FR`, `IN`, `CA`, `JP`, `ES`, `IT`, `MX`, `AE`, `AU`, `BR`, `SA`。
 
-所有技能共享 Sorftime MCP 作为统一数据源，覆盖 **34 个 API 端点**：
+## 配置
 
-- 亚马逊产品接口 (9个)：product_detail, product_reviews, product_trend 等
-- 亚马逊类目接口 (7个)：category_report, category_trend 等
-- 亚马逊关键词接口 (4个)：keyword_detail, keyword_related_words 等
-- 关键词词库管理 (5个)
-- 1688 采购平台 (1个)
-- TikTok 电商接口 (8个)
-
-## 技术栈
-
-- **后端**: Express + WebSocket + Claude Agent SDK
-- **前端**: React 18 + Tailwind CSS 4 + Vite 6
-- **AI**: Claude Agent SDK（支持 DeepSeek API 兼容模式）
-- **数据**: Sorftime MCP API
-- **脚本**: Python 3（35+ 数据处理和报告生成脚本）
-
-## 快速开始
-
-### 1. 安装依赖
-
-```bash
-cd amazon-chat
-npm install
-```
-
-### 2. 配置环境变量
-
-创建 `.env` 文件：
+创建 `.env`：
 
 ```env
-ANTHROPIC_API_KEY=your-api-key
-ANTHROPIC_BASE_URL=https://api.deepseek.com/anthropic
-MODEL=deepseek-v4-flash
+AGENT_PROVIDER=codex
+OPENAI_API_KEY=your-openai-api-key
+CODEX_MODEL=gpt-5.4
+TIKHUB_TOKEN=your-sorftime-mcp-key
 PORT=3005
 ```
 
-### 3. 启动开发服务器
+`TIKHUB_TOKEN` 是 Sorftime MCP key。启动脚本会用它生成：
+
+- `.mcp.json`：给现有 Python 脚本读取。
+- `.codex/config.toml`：给 Codex MCP 配置读取。
+
+Claude 兼容模式：
+
+```env
+AGENT_PROVIDER=claude
+ANTHROPIC_API_KEY=your-anthropic-or-compatible-key
+ANTHROPIC_BASE_URL=https://api.deepseek.com/anthropic
+MODEL=deepseek-v4-flash
+TIKHUB_TOKEN=your-sorftime-mcp-key
+PORT=3005
+```
+
+不要提交 `.env`、`.mcp.json`、`.codex/config.toml`。
+
+## 获取 Sorftime MCP Key
+
+1. 打开 `https://www.sorftime.com/en-US/mcp`。
+2. 注册或登录。
+3. 激活或购买 MCP 服务。
+4. 复制 MCP URL 或 key。URL 形如 `https://mcp.sorftime.com?key=...`。
+5. 将 `key=` 后面的值填入 `.env` 的 `TIKHUB_TOKEN`。
+
+## 快速开始
 
 ```bash
+npm install
 npm run dev
 ```
 
-浏览器访问 Vite 显示的地址（自动代理到 3005 端口）。
-
-### 4. 生产构建
+生产构建：
 
 ```bash
 npm run build
 npm start
 ```
 
+健康检查：
+
+```bash
+curl -sS http://127.0.0.1:3005/api/health
+```
+
+返回里的 `env.provider` 应为 `codex`，`hasProviderKey` 和 `hasSorftimeToken` 应为 `true`。
+
 ## 项目结构
 
-```
+```text
 amazon-chat/
-├── .claude/skills/                # 5 个 AI 技能
-│   ├── amazon-analyse/            # 竞品分析
-│   │   ├── SKILL.md
-│   │   └── references/            # API 文档
-│   ├── category-selection/        # 品类选品
-│   │   ├── SKILL.md
-│   │   ├── scripts/               # 19 个 Python 脚本
-│   │   └── references/
-│   ├── keyword-research/          # 关键词调研
-│   │   ├── SKILL.md
-│   │   ├── scripts/               # 10 个 Python 脚本
-│   │   └── templates/
-│   ├── product-research/          # 选品决策
-│   │   ├── SKILL.md
-│   │   └── scripts/               # 6 个 Python 脚本
-│   └── review-analysis/          # 评论分析
-│       └── SKILL.md
+├── AGENTS.md                       # Codex 项目指令
+├── .agents/skills/                 # Codex 主技能目录
+├── .claude/skills/                 # Claude 兼容技能目录
+├── .codex/config.example.toml      # Codex MCP 配置模板
 ├── server/
-│   ├── index.ts                   # Express + WebSocket (port 3005)
-│   ├── agent-client.ts            # SDK 封装 + systemPrompt
-│   ├── message-queue.ts           # 异步消息队列
-│   └── logger.ts                  # 文件日志
-├── src/
-│   ├── App.tsx                    # 三栏布局主界面
-│   ├── types.ts                   # TypeScript 类型定义
-│   └── hooks/
-│       ├── useWebSocket.ts        # WebSocket 连接管理
-│       └── useFileUpload.ts       # 文件上传管理
-├── reports/                       # 分析报告（自动创建）
-├── review-analysis-reports/       # 评论分析报告（自动创建）
-├── uploads/                       # 上传文件（自动创建）
-└── package.json
+│   ├── index.ts                    # Express + WebSocket
+│   ├── agent-client.ts             # provider facade
+│   └── agents/                     # codex/claude backend adapters
+├── src/                            # React 前端
+├── reports/                        # 通用报告
+├── review-analysis-reports/        # 评论分析报告
+├── category-reports/               # 品类选品报告
+├── keyword-reports/                # 关键词报告
+├── product-research-reports/       # 深度选品报告
+└── uploads/                        # 上传文件
 ```
 
 ## 使用方法
 
-1. 打开浏览器，看到欢迎页面和 4 个模板卡片
-2. 在输入框输入命令或自然语言，如「/amazon-analyse B07PWTJ4H1 US」
-3. 或直接说「帮我分析这个产品 B07PWTJ4H1 US」，AI 会自动识别意图
-4. 或点击模板卡片快速开始
-5. 左侧边栏实时展示生成的报告文件，点击可预览
-6. 右侧面板追踪工具调用状态（Bash、Skill、Write 等）
-7. 支持上传 CSV/Excel 文件辅助分析
-
-## 支持的亚马逊站点
-
-US、GB、DE、FR、IN、CA、JP、ES、IT、MX、AE、AU、BR、SA
+1. 打开 `https://amz-chat.alphalong.top/`。
+2. 右上角显示“已连接”后输入命令。
+3. 先用一个 ASIN 做验证，例如 `/review-analysis B000RHMWBQ US`。
+4. 报告生成后在左侧文件树点击预览。
+5. 如果报告未立即出现，点击左侧“刷新”。
 
 ## 注意事项
 
-- 部分技能（category-selection、keyword-research）依赖 Python 3 脚本，确保运行环境已安装 Python
-- Sorftime API Key 存储在项目根目录的 `.mcp.json` 中，技能通过 Read 工具自动读取
-- Sorftime MCP 使用 SSE (Server-Sent Events) 协议，大数据响应由 Python 脚本处理
-- 本工具仅做结构化数据分析辅助，不提供商业决策建议
+- 默认 Codex 后端需要 `OPENAI_API_KEY`，或服务器上的 Codex CLI 已完成登录认证。
+- Sorftime MCP 是 Amazon 数据来源；没有 Sorftime key 时，Agent 可以回复但无法可靠拉取 Amazon 数据。
+- `helium tank` 等压缩气体类产品存在危险品、运输、FBA 和 SDS 风险，调研结果不能替代合规审查。
+- `npm install` 当前报告 2 个 critical audit 项；本次未自动执行 `npm audit fix`，避免引入行为变更。
 
+## 参考
 
-## 感谢和参考
-https://linux.do/  感谢佬友，
-
-https://github.com/liangdabiao/claudesdk-skill  AI生成claude-agent-sdk 项目
+- Codex skills: `https://developers.openai.com/codex/skills.md`
+- Codex AGENTS.md: `https://developers.openai.com/codex/guides/agents-md.md`
+- Codex MCP: `https://developers.openai.com/codex/mcp.md`
+- Codex SDK: `https://developers.openai.com/codex/sdk.md`
+- Sorftime MCP: `https://www.sorftime.com/en-US/mcp`

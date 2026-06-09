@@ -2,7 +2,7 @@ Amazon-Chat Cloudflare Sandbox 部署改造计划
 
  Context
 
- amazon-chat 是一个 AI 亚马逊卖家调研助手，使用 Express + WebSocket + claude-agent-sdk + Python 脚本。当前部署在 VPS
+ amazon-chat 是一个 AI 亚马逊卖家调研助手，使用 Express + WebSocket + Agent backend selector + Python 脚本。当前部署在 VPS
  上。目标是改造为 Cloudflare Sandbox SDK 部署，采用 WebSocket + DO 代理 方案（详见 SSE vs WebSocket方案对比.md）。
 
  核心思路：容器内运行现有后端代码（零改动），Worker/DO 做透明代理，前端零改动。
@@ -15,7 +15,7 @@ Amazon-Chat Cloudflare Sandbox 部署改造计划
    cloudflare/package.json        — Worker 依赖
    cloudflare/tsconfig.json       — Worker TS 配置
    Dockerfile                     — 容器镜像定义
-   entrypoint.sh                  — 容器启动脚本（生成 .mcp.json）
+   entrypoint.sh                  — 容器启动脚本（生成 .mcp.json 和 .codex/config.toml）
    .dockerignore                  — Docker 忽略文件
 
  修改文件 (1):
@@ -24,7 +24,8 @@ Amazon-Chat Cloudflare Sandbox 部署改造计划
  不变文件:
    server/*                       — 容器内运行，零改动
    src/*                          — 前端相对URL，零改动
-   .claude/skills/*               — Skills 零改动
+   .agents/skills/*               — Codex Skills
+   .claude/skills/*               — Claude 兼容 Skills
 
  ---
  Step 1: 创建 Dockerfile
@@ -43,10 +44,13 @@ Amazon-Chat Cloudflare Sandbox 部署改造计划
  RUN npm install
  COPY server/ ./server/
  COPY tsconfig.server.json ./
+ COPY .agents/ ./.agents/
  COPY .claude/ ./.claude/
+ COPY .codex/config.example.toml ./.codex/config.example.toml
+ COPY AGENTS.md ./
  COPY entrypoint.sh ./
  RUN chmod +x entrypoint.sh
- RUN mkdir -p uploads reports review-analysis-reports
+ RUN mkdir -p uploads reports review-analysis-reports category-reports keyword-reports product-research-reports
 
  EXPOSE 3000
  ENTRYPOINT ["./entrypoint.sh"]
@@ -55,7 +59,7 @@ Amazon-Chat Cloudflare Sandbox 部署改造计划
 
  文件: amazon-chat/entrypoint.sh
 
- 启动时生成 .mcp.json（从环境变量读取 Sorftime API Key）：
+ 启动时生成 .mcp.json 和 .codex/config.toml（从环境变量读取 Sorftime API Key）：
 
  #!/bin/bash
  cat > .mcp.json << EOF
@@ -66,6 +70,13 @@ Amazon-Chat Cloudflare Sandbox 部署改造计划
      }
    }
  }
+ EOF
+ mkdir -p .codex
+ cat > .codex/config.toml << EOF
+ [mcp_servers.sorftime]
+ url = "https://mcp.sorftime.com?key=${SORFTIME_API_KEY}"
+ startup_timeout_sec = 20
+ tool_timeout_sec = 120
  EOF
  exec npx tsx server/index.ts
 
@@ -106,7 +117,7 @@ Amazon-Chat Cloudflare Sandbox 部署改造计划
  Worker fetch handler：
  - /ws → 委托给 ChatProxy DO
  - /api/* → sandbox.fetch() 代理到容器
- - /reports/*, /review-analysis-reports/* → sandbox.fetch() 代理
+ - /reports/*, /review-analysis-reports/*, /category-reports/*, /keyword-reports/*, /product-research-reports/* → sandbox.fetch() 代理
  - 其他 → ASSETS（前端静态文件）
 
  Step 5: 修改 package.json
@@ -123,8 +134,8 @@ Amazon-Chat Cloudflare Sandbox 部署改造计划
  关键设计决策
 
  1. 前端零改动：所有 URL 使用相对路径，Vite proxy（本地）/ Worker 路由（线上）自动处理
- 2. server/ 零改动：Express+WS+claude-agent-sdk 在容器内运行，完全保留
- 3. Skills 零改动：.claude/skills/ 目录完整复制到容器
+ 2. server/ 使用 provider selector：Codex 默认，Claude 兼容
+ 3. Skills：.agents/skills/ 作为 Codex 主目录，.claude/skills/ 作为兼容目录
  4. Python 零改动：requests + openpyxl 在容器内安装，脚本直接运行
  5. 凭证代理：通过 entrypoint.sh 生成 .mcp.json，环境变量由 Worker 传入
  6. 文件存储：reports 和 uploads 在容器文件系统内（测试阶段可用，生产环境需迁移 R2）
@@ -151,13 +162,13 @@ Amazon-Chat Cloudflare Sandbox 部署改造计划
   ┌────────────────────┬────────────────────────────────────┬───────────────────────────────────────────────┐
   │        变量        │                 值                 │                     说明                      │
   ├────────────────────┼────────────────────────────────────┼───────────────────────────────────────────────┤
-  │ ANTHROPIC_API_KEY  │ sk-8518979...                      │ DeepSeek API Key（已在 .env）                 │
+  │ OPENAI_API_KEY     │ your-openai-api-key                │ Codex 默认后端使用                            │
   ├────────────────────┼────────────────────────────────────┼───────────────────────────────────────────────┤
-  │ ANTHROPIC_BASE_URL │ https://api.deepseek.com/anthropic │ API 地址（已在 .env）                         │
+  │ CODEX_MODEL        │ gpt-5.4                            │ Codex 模型                                    │
   ├────────────────────┼────────────────────────────────────┼───────────────────────────────────────────────┤
-  │ MODEL              │ deepseek-v4-flash                  │ 模型名（已在 .env）                           │
+  │ AGENT_PROVIDER     │ codex                              │ 默认 Agent 后端                               │
   ├────────────────────┼────────────────────────────────────┼───────────────────────────────────────────────┤
-  │ TIKHUB_TOKEN       │ vZdfXsQa...                        │ Sorftime Key（已在 .env，用于生成 .mcp.json） │
+  │ TIKHUB_TOKEN       │ your-sorftime-mcp-key              │ Sorftime Key（生成 .mcp.json 和 Codex MCP）   │
   ├────────────────────┼────────────────────────────────────┼───────────────────────────────────────────────┤
   │ PORT               │ 3000                               │ 容器内端口（已在 .env）                       │
   └────────────────────┴────────────────────────────────────┴───────────────────────────────────────────────┘

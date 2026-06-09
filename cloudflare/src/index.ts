@@ -161,7 +161,10 @@ export default {
     // Report files → proxy to container
     if (
       pathname.startsWith("/reports/") ||
-      pathname.startsWith("/review-analysis-reports/")
+      pathname.startsWith("/review-analysis-reports/") ||
+      pathname.startsWith("/category-reports/") ||
+      pathname.startsWith("/keyword-reports/") ||
+      pathname.startsWith("/product-research-reports/")
     ) {
       return proxyToContainer(request, env, pathname);
     }

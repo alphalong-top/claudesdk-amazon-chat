@@ -1,0 +1,4 @@
+[mcp_servers.sorftime]
+url = "https://mcp.sorftime.com?key=REPLACE_WITH_SORFTIME_KEY"
+startup_timeout_sec = 20
+tool_timeout_sec = 120

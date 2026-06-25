@@ -10,6 +10,9 @@ export default defineConfig({
       "/api": "http://localhost:3005",
       "/reports": "http://localhost:3005",
       "/review-analysis-reports": "http://localhost:3005",
+      "/category-reports": "http://localhost:3005",
+      "/keyword-reports": "http://localhost:3005",
+      "/product-research-reports": "http://localhost:3005",
     },
   },
 });

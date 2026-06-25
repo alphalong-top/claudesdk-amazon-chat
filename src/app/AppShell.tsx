@@ -1,0 +1,139 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { DefaultChatTransport } from "ai";
+import { useChat } from "@ai-sdk/react";
+import { ChatWorkspace } from "../features/chat/ChatWorkspace";
+import { ToolTimeline } from "../features/chat/ToolTimeline";
+import { ConversationSidebar } from "../features/conversations/ConversationSidebar";
+import { deleteConversationLabel } from "../features/conversations/conversationActions";
+import { ReportRail } from "../features/reports/ReportRail";
+import { createConversation, deleteConversation, getConversation, listConversations, type ConversationListItem } from "../api/conversations";
+import { listReportFiles } from "../api/reports";
+import type { ReportFile } from "../types";
+import type { RunStatusData, ToolEventData, WorkbenchMessage } from "../types/workbench";
+
+function persistedMessagesToUi(messages: Awaited<ReturnType<typeof getConversation>>["messages"]): WorkbenchMessage[] {
+  return messages.map((message) => ({
+    id: message.id,
+    role: message.role,
+    parts: [{ type: "text", text: message.content }],
+  }));
+}
+
+export function AppShell() {
+  const [conversations, setConversations] = useState<ConversationListItem[]>([]);
+  const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
+  const [reports, setReports] = useState<ReportFile[]>([]);
+  const [toolEvents, setToolEvents] = useState<ToolEventData[]>([]);
+  const [runStatus, setRunStatus] = useState<RunStatusData | null>(null);
+
+  const transport = useMemo(
+    () =>
+      new DefaultChatTransport<WorkbenchMessage>({
+        api: "/api/chat",
+        prepareSendMessagesRequest: ({ messages, body }) => ({
+          body: {
+            ...body,
+            messages,
+            conversationId: activeConversationId,
+          },
+        }),
+      }),
+    [activeConversationId],
+  );
+
+  const chat = useChat<WorkbenchMessage>({
+    transport,
+    onData: (part) => {
+      if (part.type === "data-tool-event") {
+        setToolEvents((previous) => {
+          const rest = previous.filter((event) => event.id !== part.id);
+          return [...rest, part.data];
+        });
+      }
+      if (part.type === "data-run-status") {
+        setRunStatus(part.data);
+      }
+    },
+    onFinish: async () => {
+      const items = await listConversations();
+      setConversations(items);
+      if (!activeConversationId && items[0]) setActiveConversationId(items[0].id);
+      setReports(await listReportFiles());
+    },
+  });
+
+  const refreshConversations = useCallback(async () => {
+    setConversations(await listConversations());
+  }, []);
+
+  const refreshReports = useCallback(async () => {
+    setReports(await listReportFiles());
+  }, []);
+
+  useEffect(() => {
+    refreshConversations().catch(() => undefined);
+    refreshReports().catch(() => undefined);
+  }, [refreshConversations, refreshReports]);
+
+  async function selectConversation(id: string) {
+    const detail = await getConversation(id);
+    setActiveConversationId(id);
+    setToolEvents([]);
+    setRunStatus(null);
+    chat.setMessages(persistedMessagesToUi(detail.messages));
+  }
+
+  async function startConversation() {
+    const created = await createConversation("新调研");
+    setActiveConversationId(created.id);
+    setToolEvents([]);
+    setRunStatus(null);
+    chat.setMessages([]);
+    await refreshConversations();
+  }
+
+  async function removeConversation(id: string) {
+    const deleteArtifacts = window.confirm("是否同时删除这个会话关联的报告文件？确定会删除报告文件，取消则仅删除会话。");
+    const confirmed = window.confirm(deleteConversationLabel(deleteArtifacts));
+    if (!confirmed) return;
+    await deleteConversation(id, deleteArtifacts);
+    if (activeConversationId === id) {
+      setActiveConversationId(null);
+      chat.setMessages([]);
+      setToolEvents([]);
+      setRunStatus(null);
+    }
+    await refreshConversations();
+  }
+
+  async function send(text: string) {
+    await chat.sendMessage({ text });
+  }
+
+  function openReport(path: string) {
+    if (path.toLowerCase().endsWith(".md")) {
+      window.open(`/?report=${encodeURIComponent(path)}`, "_blank", "noopener,noreferrer");
+      return;
+    }
+    window.open(`/${path}`, "_blank", "noopener,noreferrer");
+  }
+
+  return (
+    <div className="app-shell">
+      <ConversationSidebar
+        conversations={conversations}
+        activeId={activeConversationId}
+        onSelect={selectConversation}
+        onCreate={startConversation}
+        onDelete={removeConversation}
+      />
+      <div className="workbench-grid">
+        <ChatWorkspace messages={chat.messages} status={chat.status} onSend={send} onStop={chat.stop} />
+        <div className="right-rail">
+          <ToolTimeline runStatus={runStatus} events={toolEvents} />
+          <ReportRail files={reports} onOpen={openReport} onRefresh={refreshReports} />
+        </div>
+      </div>
+    </div>
+  );
+}

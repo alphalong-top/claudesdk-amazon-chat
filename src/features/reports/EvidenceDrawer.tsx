@@ -17,7 +17,8 @@ export function EvidenceDrawer({
       {evidence.length === 0 ? (
         <div className="evidence-empty">
           <strong>暂无结构化证据</strong>
-          <p>已有报告仍可查看源数据文件。后续生成的报告会把 VOC、壁垒评估、评分和决策写入 evidence.json。</p>
+          <p>这通常表示该报告是在证据链规范完成前生成的。仍可查看源数据文件，但结论暂时不能一键跳到具体源字段。</p>
+          <p>新的报告需要生成 evidence.json，VOC、壁垒评估、评分和决策才会按 数据源 / 脚本统计 / AI 判断 标注。</p>
         </div>
       ) : (
         <div className="evidence-list">
@@ -26,7 +27,7 @@ export function EvidenceDrawer({
               <span className={`provenance-badge ${provenanceTone(item.claimKind)}`}>{provenanceLabel(item.claimKind)}</span>
               <strong>{item.claimText}</strong>
               {item.quote ? <small>{item.quote}</small> : null}
-              <em>{item.sourceFilePath}{item.jsonPath ? ` · ${item.jsonPath}` : ""}</em>
+              <em>源：{item.sourceFilePath}{item.jsonPath ? ` · ${item.jsonPath}` : ""}</em>
             </button>
           ))}
         </div>

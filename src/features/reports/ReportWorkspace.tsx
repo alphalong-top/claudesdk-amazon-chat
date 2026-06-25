@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { getArtifact, listArtifacts, readArtifactFile, type ArtifactDetail, type ArtifactFile, type ArtifactSummary } from "../../api/reports";
+import { artifactFolderLabel, artifactTitle, fileRoleSummary, formatArtifactTime, roleCountLabel } from "./artifactPresentation";
 import { EvidenceDrawer } from "./EvidenceDrawer";
 import { SourceDataViewer } from "./SourceDataViewer";
 
@@ -22,8 +23,17 @@ function canRenderInline(file: ArtifactFile | null) {
   return !!file && (file.mediaType.startsWith("text/") || file.mediaType === "application/json");
 }
 
-export function ReportWorkspace() {
-  const initialOpenPath = useMemo(() => new URLSearchParams(window.location.search).get("open"), []);
+export function ReportWorkspace({
+  initialOpenPath: initialOpenPathProp,
+  onClose,
+}: {
+  initialOpenPath?: string | null;
+  onClose?: () => void;
+}) {
+  const initialOpenPath = useMemo(
+    () => initialOpenPathProp ?? new URLSearchParams(window.location.search).get("open"),
+    [initialOpenPathProp],
+  );
   const [artifacts, setArtifacts] = useState<ArtifactSummary[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [detail, setDetail] = useState<ArtifactDetail | null>(null);
@@ -61,6 +71,7 @@ export function ReportWorkspace() {
   }, [activeFile]);
 
   const dataFiles = useMemo(() => detail?.files.filter((file) => file.role === "data" || file.role === "raw" || file.role === "evidence") || [], [detail]);
+  const roleCounts = useMemo(() => detail ? fileRoleSummary(detail.files) : null, [detail]);
 
   function openEvidenceSource(path: string, nextJsonPath: string | null) {
     const matched = detail?.files.find((file) => file.path.endsWith(path) || file.path === path);
@@ -75,13 +86,21 @@ export function ReportWorkspace() {
       <aside className="artifact-list-panel">
         <div className="section-heading">
           <span>报告工作台</span>
-          <button type="button" onClick={() => listArtifacts().then(setArtifacts)}>刷新</button>
+          <div className="section-actions">
+            <button type="button" onClick={() => listArtifacts().then(setArtifacts)}>刷新</button>
+            {onClose ? (
+              <button type="button" onClick={onClose}>返回</button>
+            ) : (
+              <a href="/">返回</a>
+            )}
+          </div>
         </div>
         <div className="artifact-list">
           {artifacts.map((artifact) => (
             <button key={artifact.id} type="button" className={artifact.id === activeId ? "active" : ""} onClick={() => setActiveId(artifact.id)}>
-              <strong>{artifact.title}</strong>
-              <span>{artifact.reportKind || artifact.type}</span>
+              <strong>{artifactTitle(artifact)}</strong>
+              <span>{artifact.reportKind || artifact.type} · {formatArtifactTime(artifact)}</span>
+              <small>{artifactFolderLabel(artifact)}</small>
             </button>
           ))}
         </div>
@@ -92,10 +111,18 @@ export function ReportWorkspace() {
           <>
             <header className="artifact-header">
               <div>
-                <p>{detail.artifact.reportKind}</p>
-                <h2>{detail.artifact.title}</h2>
+                <p>{detail.artifact.reportKind} · {artifactFolderLabel(detail.artifact)}</p>
+                <h2>{artifactTitle(detail.artifact)}</h2>
+                <div className="artifact-meta-row">
+                  <span>{roleCounts ? roleCountLabel(roleCounts) : "加载文件中"}</span>
+                  <span>证据 {detail.evidence.length}</span>
+                  <span>{formatArtifactTime(detail.artifact)}</span>
+                </div>
               </div>
-              <a className="secondary-button" href={fileUrl(activeFile.path)} target="_blank" rel="noreferrer">原始文件</a>
+              <div className="artifact-header-actions">
+                {onClose ? <button type="button" className="secondary-button" onClick={onClose}>返回工作台</button> : null}
+                <a className="secondary-button" href={fileUrl(activeFile.path)} target="_blank" rel="noreferrer">原始文件</a>
+              </div>
             </header>
             <nav className="file-tabs">
               {detail.files.map((file) => (

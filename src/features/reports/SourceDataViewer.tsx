@@ -25,8 +25,11 @@ export function SourceDataViewer({
   return (
     <section className="source-viewer">
       <div className="source-header">
-        <strong>{path}</strong>
-        {jsonPath ? <span>{jsonPath}</span> : null}
+        <div>
+          <strong>{path.split("/").pop()}</strong>
+          <span>{path}</span>
+        </div>
+        {jsonPath ? <mark>{jsonPath}</mark> : null}
       </div>
       <pre>{display}</pre>
     </section>

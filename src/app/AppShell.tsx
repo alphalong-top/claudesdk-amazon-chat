@@ -6,10 +6,13 @@ import { ToolTimeline } from "../features/chat/ToolTimeline";
 import { ConversationSidebar } from "../features/conversations/ConversationSidebar";
 import { deleteConversationLabel } from "../features/conversations/conversationActions";
 import { ReportRail } from "../features/reports/ReportRail";
+import { ReportWorkspace } from "../features/reports/ReportWorkspace";
+import { SettingsPage } from "../features/settings/SettingsPage";
 import { archiveConversation, createConversation, deleteConversation, getConversation, listConversations, renameConversation, type ConversationListItem } from "../api/conversations";
 import { listReportFiles } from "../api/reports";
 import type { ReportFile } from "../types";
 import type { RunStatusData, ToolEventData, WorkbenchMessage } from "../types/workbench";
+import { buildWorkbenchUrl, parseWorkbenchLocation, type WorkbenchLocationState } from "./workbenchNavigation";
 
 function persistedMessagesToUi(messages: Awaited<ReturnType<typeof getConversation>>["messages"]): WorkbenchMessage[] {
   return messages.map((message) => ({
@@ -20,6 +23,7 @@ function persistedMessagesToUi(messages: Awaited<ReturnType<typeof getConversati
 }
 
 export function AppShell() {
+  const initialLocationState = useMemo(() => parseWorkbenchLocation(window.location.search), []);
   const [conversations, setConversations] = useState<ConversationListItem[]>([]);
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
   const [reports, setReports] = useState<ReportFile[]>([]);
@@ -28,6 +32,9 @@ export function AppShell() {
   const [pendingConversationActionId, setPendingConversationActionId] = useState<string | null>(null);
   const [conversationError, setConversationError] = useState<string | null>(null);
   const [chatError, setChatError] = useState<string | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(initialLocationState.settingsOpen);
+  const [reportWorkspaceOpen, setReportWorkspaceOpen] = useState(initialLocationState.reportWorkspaceOpen);
+  const [initialReportPath, setInitialReportPath] = useState<string | null>(initialLocationState.initialReportPath);
 
   const transport = useMemo(
     () =>
@@ -95,6 +102,37 @@ export function AppShell() {
     refreshConversations().catch(() => undefined);
     refreshReports().catch(() => undefined);
   }, [refreshConversations, refreshReports]);
+
+  useEffect(() => {
+    function syncFromLocation() {
+      const next = parseWorkbenchLocation(window.location.search);
+      setSettingsOpen(next.settingsOpen);
+      setReportWorkspaceOpen(next.reportWorkspaceOpen);
+      setInitialReportPath(next.initialReportPath);
+    }
+
+    window.addEventListener("popstate", syncFromLocation);
+    return () => window.removeEventListener("popstate", syncFromLocation);
+  }, []);
+
+  function navigateWorkbench(state: WorkbenchLocationState) {
+    window.history.pushState({}, "", buildWorkbenchUrl(state));
+    setSettingsOpen(state.settingsOpen);
+    setReportWorkspaceOpen(state.reportWorkspaceOpen);
+    setInitialReportPath(state.initialReportPath);
+  }
+
+  function closeWorkbenchOverlay() {
+    navigateWorkbench({ settingsOpen: false, reportWorkspaceOpen: false, initialReportPath: null });
+  }
+
+  function openReports(path: string | null = null) {
+    navigateWorkbench({ settingsOpen: false, reportWorkspaceOpen: true, initialReportPath: path });
+  }
+
+  function openSettings() {
+    navigateWorkbench({ settingsOpen: true, reportWorkspaceOpen: false, initialReportPath: null });
+  }
 
   async function selectConversation(id: string) {
     setPendingConversationActionId(id);
@@ -182,7 +220,7 @@ export function AppShell() {
   }
 
   function openReport(path: string) {
-    window.open(`/?workspace=reports&open=${encodeURIComponent(path)}`, "_blank", "noopener,noreferrer");
+    openReports(path);
   }
 
   return (
@@ -195,6 +233,8 @@ export function AppShell() {
         onDelete={removeConversation}
         onRename={renameCurrentConversation}
         onArchive={archiveCurrentConversation}
+        onOpenReports={() => openReports()}
+        onOpenSettings={openSettings}
         pendingActionId={pendingConversationActionId}
       />
       <div className="workbench-grid">
@@ -205,6 +245,18 @@ export function AppShell() {
           <ReportRail files={reports} onOpen={openReport} onRefresh={refreshReports} />
         </div>
       </div>
+      {reportWorkspaceOpen ? (
+        <div className="workspace-overlay">
+          <ReportWorkspace initialOpenPath={initialReportPath} onClose={closeWorkbenchOverlay} />
+        </div>
+      ) : null}
+      {settingsOpen ? (
+        <div className="settings-modal-backdrop" role="presentation" onMouseDown={closeWorkbenchOverlay}>
+          <div className="settings-modal" role="dialog" aria-modal="true" aria-label="系统配置" onMouseDown={(event) => event.stopPropagation()}>
+            <SettingsPage onClose={closeWorkbenchOverlay} />
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { Archive, Pencil, Trash2 } from "lucide-react";
+import { Archive, FileText, Pencil, Settings, Trash2 } from "lucide-react";
 import type { ConversationListItem } from "../../api/conversations";
 import { conversationActionLabels } from "./conversationActions";
 
@@ -14,6 +14,8 @@ export function ConversationSidebar({
   onDelete,
   onRename,
   onArchive,
+  onOpenReports,
+  onOpenSettings,
   pendingActionId,
 }: {
   conversations: ConversationListItem[];
@@ -23,6 +25,8 @@ export function ConversationSidebar({
   onDelete: (id: string) => void;
   onRename: (id: string) => void;
   onArchive: (id: string) => void;
+  onOpenReports: () => void;
+  onOpenSettings: () => void;
   pendingActionId?: string | null;
 }) {
   return (
@@ -35,8 +39,14 @@ export function ConversationSidebar({
         </div>
       </div>
       <button type="button" className="new-chat-button" onClick={onCreate}>新建调研</button>
-      <a className="sidebar-link" href="/?workspace=reports">报告工作台</a>
-      <a className="sidebar-link" href="/?workspace=settings">系统配置</a>
+      <button type="button" className="sidebar-link" onClick={onOpenReports}>
+        <FileText aria-hidden="true" size={15} strokeWidth={2.2} />
+        <span>报告工作台</span>
+      </button>
+      <button type="button" className="sidebar-link" onClick={onOpenSettings}>
+        <Settings aria-hidden="true" size={15} strokeWidth={2.2} />
+        <span>系统配置</span>
+      </button>
       <div className="section-heading sidebar-heading">
         <span>会话</span>
       </div>

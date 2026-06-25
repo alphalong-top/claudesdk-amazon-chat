@@ -9,7 +9,7 @@ import {
   type SettingsPayload,
 } from "../../api/settings";
 
-export function SettingsPage() {
+export function SettingsPage({ onClose }: { onClose?: () => void }) {
   const [settings, setSettings] = useState<SettingsPayload | null>(null);
   const [provider, setProvider] = useState<"codex" | "claude">("codex");
   const [model, setModel] = useState("");
@@ -96,7 +96,11 @@ export function SettingsPage() {
           <p>System Settings</p>
           <h2>系统配置</h2>
         </div>
-        <a className="secondary-button" href="/">返回工作台</a>
+        {onClose ? (
+          <button type="button" className="secondary-button" onClick={onClose}>关闭</button>
+        ) : (
+          <a className="secondary-button" href="/">返回工作台</a>
+        )}
       </header>
 
       {status ? <div className="settings-status">{status}</div> : null}

@@ -28,6 +28,27 @@ Sorftime MCP is the market data source. Do not invent market data when the MCP e
 
 Provider and Sorftime MCP credentials may be saved from the System Settings page. Stored secrets are encrypted in SQLite and the frontend must only receive `hasSecret` and masked previews. Use `.env`, `.mcp.json`, and `.codex/config.toml` only as local fallbacks. Never print or return stored secret values.
 
+## Production Deployment
+
+The live site is `https://amz-chat.alphalong.top/`.
+
+- Caddy config: `/etc/caddy/Caddyfile`
+- Caddy reverse proxy target: `127.0.0.1:3005`
+- systemd service: `amz-chat.service`
+- Service working directory: `/root/repos/alphalong-top/claudesdk-amazon-chat`
+- Service command: `node dist/server/index.js`
+
+Deploy current code with:
+
+```bash
+npm install
+npm run build
+systemctl restart amz-chat.service
+curl -sS http://127.0.0.1:3005/api/health
+```
+
+The public domain is protected by Caddy Basic Auth. Do not edit or print the Basic Auth hash unless explicitly asked. Do not change Caddy unless the domain, auth policy, or upstream port changes.
+
 ## Reports
 
 Write reports under:

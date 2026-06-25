@@ -104,6 +104,35 @@ curl -sS http://127.0.0.1:3005/api/health
 
 返回里的 `env.provider` 应为 `codex`，`hasProviderKey` 和 `hasSorftimeMcpKey` 应为 `true`。
 
+## 生产部署
+
+当前线上入口：
+
+- 域名：`https://amz-chat.alphalong.top/`
+- 反代：Caddy，配置文件 `/etc/caddy/Caddyfile`
+- Caddy upstream：`127.0.0.1:3005`
+- 进程管理：systemd service `amz-chat.service`
+- 工作目录：`/root/repos/alphalong-top/claudesdk-amazon-chat`
+- 启动命令：`node dist/server/index.js`
+
+部署当前仓库版本：
+
+```bash
+cd /root/repos/alphalong-top/claudesdk-amazon-chat
+npm install
+npm run build
+systemctl restart amz-chat.service
+```
+
+验证：
+
+```bash
+systemctl status amz-chat.service --no-pager
+curl -sS http://127.0.0.1:3005/api/health
+```
+
+域名通过 Caddy Basic Auth 保护；浏览器打开 `https://amz-chat.alphalong.top/` 后输入凭据访问。除非端口或域名变更，部署应用代码不需要修改 Caddy。
+
 ## 项目结构
 
 ```text

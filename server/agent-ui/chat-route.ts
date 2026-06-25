@@ -76,6 +76,9 @@ function getConversationId(payload: unknown): string | null {
 }
 
 export function validateWebChatRuntimeConfig(runtimeConfig: RuntimeConfig): string | null {
+  if (!runtimeConfig.providerApiKey && !runtimeConfig.sorftimeMcpKey) {
+    return "请先在系统配置中保存前端专用 AI API Key 和 Sorftime MCP Key。Web 聊天不会使用服务器 .env、本地 Codex 登录态、.mcp.json 或 .codex/config.toml 作为兜底。";
+  }
   if (!runtimeConfig.providerApiKey) {
     return "请先在系统配置中保存前端专用 AI API Key。Web 聊天不会使用服务器 .env 或本地 Codex 登录态。";
   }

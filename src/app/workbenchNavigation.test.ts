@@ -14,6 +14,12 @@ test("parseWorkbenchLocation reads report and settings overlays", () => {
     reportWorkspaceOpen: true,
     initialReportPath: "reports/foo/report.md",
   });
+
+  assert.deepEqual(parseWorkbenchLocation("?report=reports/foo/report.md"), {
+    settingsOpen: false,
+    reportWorkspaceOpen: true,
+    initialReportPath: "reports/foo/report.md",
+  });
 });
 
 test("buildWorkbenchUrl preserves open report path and can close overlays", () => {

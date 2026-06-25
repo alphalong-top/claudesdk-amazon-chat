@@ -8,6 +8,8 @@
 
 **Tech Stack:** React 18, Vite, Tailwind CSS 4, assistant-ui, AI SDK UI, Express, Drizzle ORM, SQLite via better-sqlite3, AES-256-GCM secret encryption, TanStack Table, react-resizable-panels, react-markdown + remark-gfm.
 
+**Implementation note (2026-06-25):** The shipped workbench uses AI SDK UI message streaming (`useChat`, `DefaultChatTransport`, `createUIMessageStream`) with a custom domain-specific React UI instead of assistant-ui primitives. This was the practical integration path for separating chat, run timeline, report packages, source data, and evidence panels. Legacy standalone report preview files (`src/reportPreview.ts`, `src/features/reports/reportTree.ts`, `src/types.ts`) were removed after the artifact workbench became the only frontend report entry. Historical task snippets below may still mention those draft files; treat the current code and the shorter report/settings plan as authoritative.
+
 ## Global Constraints
 
 - Do not migrate the web backend to Go in this plan; keep TypeScript/Express because the project depends on the TypeScript Codex SDK path.

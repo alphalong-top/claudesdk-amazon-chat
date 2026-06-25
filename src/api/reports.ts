@@ -1,5 +1,3 @@
-import type { ReportFile } from "../types";
-
 export interface ArtifactSummary {
   id: string;
   type: string;
@@ -39,12 +37,6 @@ export interface ArtifactDetail {
   artifact: ArtifactSummary;
   files: ArtifactFile[];
   evidence: EvidenceLink[];
-}
-
-export async function listReportFiles(): Promise<ReportFile[]> {
-  const res = await fetch("/api/reports");
-  if (!res.ok) throw new Error("Failed to load reports");
-  return res.json();
 }
 
 export async function listArtifacts(): Promise<ArtifactSummary[]> {

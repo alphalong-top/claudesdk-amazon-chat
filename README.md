@@ -24,7 +24,7 @@ Codex backend (default) / Claude Agent SDK backend (compatibility)
 - **深度选品决策**：围绕关键词/品类做数据采集、VOC、壁垒和进入建议。
 - **持久化会话**：会话、消息、运行状态和工具事件保存到 SQLite，可恢复和删除。
 - **系统配置**：网页里保存前端聊天专用 AI Provider 和 Sorftime MCP 配置，密钥后端加密保存，前端只显示 masked preview。主工作台内可用常驻入口打开配置面板，不会卸载当前聊天。
-- **报告工作台**：展示 `reports/`、`review-analysis-reports/`、`category-reports/`、`keyword-reports/`、`product-research-reports/`，支持 Markdown/HTML/JSON/CSV 查看。报告从主工作台内覆盖层打开，关闭后回到原聊天界面。
+- **报告工作台**：将 `reports/`、`review-analysis-reports/`、`category-reports/`、`keyword-reports/`、`product-research-reports/` 聚合成“调研产物包”，支持 Markdown/HTML/JSON/CSV 查看。报告从主工作台内覆盖层打开，关闭后回到原聊天界面。
 - **证据链标注**：报告页区分 `数据源`、`脚本统计`、`AI 判断`。存在 `evidence.json` 时，结论可点击跳转到源数据；历史报告没有结构化证据时会明确提示无法逐条追源。
 
 ## 命令
@@ -193,7 +193,9 @@ amazon-chat/
 4. 修改关键词、ASIN、站点等参数后发送，例如 `/review-analysis B000RHMWBQ US`。
 5. 如果斜杆命令参数不正确，页面会直接提示正确用法，不会启动 Agent 或创建运行。
 6. 工具调用会进入右侧运行时间线，不会作为 raw JSON 混进主会话。
-7. 报告生成后在右侧 `报告与产物` 或左侧 `报告工作台` 打开报告、看板、源数据和证据链。报告与系统配置都在主工作台内打开，关闭后聊天界面会保持当前状态。
+7. 报告生成后在右侧 `报告与产物` 或左侧 `报告工作台` 打开调研产物包，查看主报告、看板、源数据和证据链。报告与系统配置都在主工作台内打开，关闭后聊天界面会保持当前状态。
+
+旧的 `?report=` Markdown 直读链接已兼容到 `?workspace=reports&open=...`，不会再绕过报告工作台。`/api/reports` 仍保留为 legacy raw tree 接口；前端主入口使用 `/api/artifacts` 的产物包模型。
 
 ## 直接在项目目录使用 Codex
 

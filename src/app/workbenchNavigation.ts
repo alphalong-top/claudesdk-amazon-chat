@@ -6,6 +6,14 @@ export interface WorkbenchLocationState {
 
 export function parseWorkbenchLocation(search: string): WorkbenchLocationState {
   const params = new URLSearchParams(search);
+  const legacyReport = params.get("report");
+  if (legacyReport) {
+    return {
+      settingsOpen: false,
+      reportWorkspaceOpen: true,
+      initialReportPath: legacyReport,
+    };
+  }
   const workspace = params.get("workspace");
   return {
     settingsOpen: workspace === "settings",

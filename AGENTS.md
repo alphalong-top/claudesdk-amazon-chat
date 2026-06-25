@@ -76,6 +76,8 @@ Do not duplicate normal product-research output into `reports/`; its canonical d
 
 Report conclusions must distinguish `数据源`, `脚本统计`, and `AI 判断`. VOC summaries, barrier assessments, decision scores, and final recommendations are agent judgments or computed metrics unless explicitly present as raw Sorftime source fields.
 
+The web UI report entry is the report workbench/artifact package view. Legacy `?report=` links should resolve into `?workspace=reports&open=...`; do not add new standalone report readers that bypass evidence/source panels.
+
 ## Secrets
 
 Never commit or print API keys. `.env`, `.mcp.json`, and `.codex/config.toml` are local runtime files.

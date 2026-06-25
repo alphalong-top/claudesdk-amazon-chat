@@ -8,6 +8,8 @@
 
 **Tech Stack:** React 18, TypeScript, Express, SQLite artifact metadata, existing CSS in `src/styles/theme.css`, existing Markdown/HTML/JSON renderers.
 
+**Implementation status (2026-06-25):** Completed and deployed on `amz-chat.service`. The report generation provenance task was pulled into this implementation instead of being deferred: product-research and category-selection now emit `evidence.json`, and category-selection report Markdown includes an explicit `证据与口径` section. The workbench uses AI SDK UI message streaming with a custom domain UI; assistant-ui remains installed but is not currently the rendered chat component because the custom workbench separates chat, run timeline, reports, and source evidence more directly.
+
 ## Global Constraints
 
 - Web chat state must remain mounted when opening settings or reports from the main page.
@@ -31,10 +33,10 @@
 - `SettingsPage` accepts optional `onClose?: () => void`.
 - `AppShell` owns `settingsOpen: boolean` and renders a persistent settings button.
 
-- [ ] Add a settings button in the persistent workbench chrome.
-- [ ] Render `SettingsPage` inside a modal/sheet when opened from `AppShell`.
-- [ ] Keep `/?workspace=settings` as a direct route with a normal return link.
-- [ ] Verify opening/closing settings does not reset `useChat` messages.
+- [x] Add a settings button in the persistent workbench chrome.
+- [x] Render `SettingsPage` inside a modal/sheet when opened from `AppShell`.
+- [x] Keep `/?workspace=settings` as a direct route with a normal return link.
+- [x] Verify opening/closing settings does not reset `useChat` messages.
 
 ### Task 2: Persistent Report Workspace Overlay
 
@@ -49,10 +51,10 @@
 - `AppShell` owns `reportWorkspaceOpen` and `initialReportPath`.
 - `ReportRail.onOpen(path)` opens the in-app workspace instead of a new browser tab.
 
-- [ ] Add an explicit `返回工作台` action to report workspace.
-- [ ] Open reports inside `AppShell` so chat state remains mounted.
-- [ ] Preserve deep-link report mode for `/?workspace=reports`.
-- [ ] Verify a report opened from the right rail can be closed back to the same chat screen.
+- [x] Add an explicit `返回聊天` action to report workspace.
+- [x] Open reports inside `AppShell` so chat state remains mounted.
+- [x] Preserve deep-link report mode for `/?workspace=reports`.
+- [x] Verify a report opened from the right rail can be closed back to the same chat screen.
 
 ### Task 3: Report Relationship View Model
 
@@ -66,9 +68,9 @@
 - `artifactMeta(summary, files?)` returns report kind, folder, file count, data count, evidence count, updated time.
 - `fileRoleSummary(files)` returns counts by `main`, `dashboard`, `data`, `raw`, `evidence`, `attachment`.
 
-- [ ] Write tests for title cleanup, folder extraction, role counts, and evidence state.
-- [ ] Replace half-file-name list items with readable cards showing report kind, folder, updated time, and file/evidence counts.
-- [ ] Show selected artifact context above the reader.
+- [x] Write tests for title cleanup, folder extraction, role counts, and evidence state.
+- [x] Replace half-file-name list items with readable cards showing report kind, folder, updated time, and file/evidence counts.
+- [x] Show selected artifact context above the reader.
 
 ### Task 4: Evidence And Source Reading Improvements
 
@@ -82,10 +84,10 @@
 - Evidence cards show a provenance badge, claim text, source file, optional JSON path, and quote.
 - Source viewer highlights selected JSON path when available.
 
-- [ ] Make empty evidence state explicit: old reports may not have structured evidence.
-- [ ] Make source files grouped by role and show readable filenames.
-- [ ] Add visual hierarchy for `数据源`, `脚本统计`, `AI 判断`.
-- [ ] Ensure clicking an evidence claim opens the source file/path.
+- [x] Make empty evidence state explicit: old reports may not have structured evidence.
+- [x] Make source files grouped by role and show readable filenames.
+- [x] Add visual hierarchy for `数据源`, `脚本统计`, `AI 判断`.
+- [x] Ensure clicking an evidence claim opens the source file/path.
 
 ### Task 5: Report Generation Provenance Contract
 
@@ -98,10 +100,10 @@
 - Every new report folder should contain `evidence.json`.
 - `evidence.json` has `claims[]` with `id`, `text`, `kind`, `sourceFilePath`, optional `jsonPath`, optional `quote`.
 
-- [ ] Update skill instructions so VOC summaries, barriers, scores, and decisions are marked as `agent_judgment` or `computed_metric`.
-- [ ] Update report scripts to emit source data paths and evidence manifest entries.
-- [ ] Add tests using sample output folders.
-- [ ] Verify report workspace displays evidence for newly generated reports.
+- [x] Update skill instructions so VOC summaries, barriers, scores, and decisions are marked as `agent_judgment` or `computed_metric`.
+- [x] Update report scripts to emit source data paths and evidence manifest entries.
+- [x] Add tests using sample output folders.
+- [x] Verify report workspace displays evidence for newly generated reports.
 
 ### Task 6: Verification And Deployment
 
@@ -109,9 +111,9 @@
 - Modify: `README.md`
 - Modify: `AGENTS.md`
 
-- [ ] Run `npx tsx --test server/**/*.test.ts src/**/*.test.ts`.
-- [ ] Run `npm run typecheck`.
-- [ ] Run `npm run build`.
-- [ ] Restart `amz-chat.service`.
-- [ ] Verify `http://127.0.0.1:3005/api/health`.
-- [ ] Commit in logical batches.
+- [x] Run `npx tsx --test server/**/*.test.ts src/**/*.test.ts`.
+- [x] Run `npm run typecheck`.
+- [x] Run `npm run build`.
+- [x] Restart `amz-chat.service`.
+- [x] Verify `http://127.0.0.1:3005/api/health`.
+- [x] Commit in logical batches.

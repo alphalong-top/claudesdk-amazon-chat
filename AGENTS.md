@@ -22,7 +22,11 @@ Supported sites: `US`, `GB`, `DE`, `FR`, `IN`, `CA`, `JP`, `ES`, `IT`, `MX`, `AE
 
 ## Data Source
 
-Sorftime MCP is the market data source. Do not invent market data when the MCP endpoint is unavailable. Use `SORFTIME_MCP_KEY` together with generated `.mcp.json` or `.codex/config.toml`.
+Sorftime MCP is the market data source. Do not invent market data when the MCP endpoint is unavailable. Prefer database-backed settings, then `SORFTIME_MCP_KEY` together with generated `.mcp.json` or `.codex/config.toml`.
+
+## Runtime Configuration
+
+Provider and Sorftime MCP credentials may be saved from the System Settings page. Stored secrets are encrypted in SQLite and the frontend must only receive `hasSecret` and masked previews. Use `.env`, `.mcp.json`, and `.codex/config.toml` only as local fallbacks. Never print or return stored secret values.
 
 ## Reports
 
@@ -36,6 +40,8 @@ Write reports under:
 
 When the web UI cannot show a generated report, copy or link the final report into `reports/` or `review-analysis-reports/`.
 Do not duplicate normal product-research output into `reports/`; its canonical directory is `product-research-reports/`.
+
+Report conclusions must distinguish `数据源`, `脚本统计`, and `AI 判断`. VOC summaries, barrier assessments, decision scores, and final recommendations are agent judgments or computed metrics unless explicitly present as raw Sorftime source fields.
 
 ## Secrets
 

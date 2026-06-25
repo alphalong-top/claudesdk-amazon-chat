@@ -6,8 +6,9 @@ AmazonChat 是一个聊天式 Amazon 选品和竞品调研工具。默认使用 
 
 ```text
 用户浏览器 (React + Tailwind)
-    <-> WebSocket + REST API
+    <-> AI SDK UI message stream + REST API
 Express Server (port 3005)
+    <-> SQLite (conversations, settings, artifacts, evidence)
     <-> Agent backend selector
 Codex backend (default) / Claude Agent SDK backend (compatibility)
     <-> .agents/skills + Python scripts
@@ -21,7 +22,10 @@ Codex backend (default) / Claude Agent SDK backend (compatibility)
 - **关键词调研**：采集并分类 2000+ 关键词，输出 Markdown、CSV 和 HTML。
 - **品类选品**：用五维评分模型分析类目市场机会。
 - **深度选品决策**：围绕关键词/品类做数据采集、VOC、壁垒和进入建议。
-- **报告文件树**：网页左侧展示 `reports/`、`review-analysis-reports/`、`category-reports/`、`keyword-reports/`、`product-research-reports/`。
+- **持久化会话**：会话、消息、运行状态和工具事件保存到 SQLite，可恢复和删除。
+- **系统配置**：网页里保存 AI Provider 和 Sorftime MCP 配置，密钥后端加密保存，前端只显示 masked preview。
+- **报告工作台**：展示 `reports/`、`review-analysis-reports/`、`category-reports/`、`keyword-reports/`、`product-research-reports/`，支持 Markdown/HTML/JSON/CSV 查看。
+- **证据链标注**：报告页区分 `数据源`、`脚本统计`、`AI 判断`。存在 `evidence.json` 时，结论可点击跳转到源数据；历史报告没有结构化证据时会明确提示。
 
 ## 命令
 
@@ -41,6 +45,8 @@ Codex backend (default) / Claude Agent SDK backend (compatibility)
 
 ```env
 AGENT_PROVIDER=codex
+DATABASE_URL=./amazonchat.db
+APP_ENCRYPTION_KEY=replace-with-32-byte-base64-key
 OPENAI_API_KEY=your-openai-api-key
 CODEX_MODEL=gpt-5.4
 OPENAI_BASE_URL=https://api.openai.com/v1
@@ -65,6 +71,8 @@ PORT=3005
 ```
 
 不要提交 `.env`、`.mcp.json`、`.codex/config.toml`。
+
+也可以在网页 `系统配置` 中保存 AI Provider 和 Sorftime MCP 配置。数据库配置优先于环境变量；环境变量仍作为本地开发 fallback。
 
 ## 获取 Sorftime MCP Key
 
@@ -105,10 +113,13 @@ amazon-chat/
 ├── .claude/skills/                 # Claude 兼容技能目录
 ├── .codex/config.example.toml      # Codex MCP 配置模板
 ├── server/
-│   ├── index.ts                    # Express + WebSocket
+│   ├── index.ts                    # Express HTTP API
+│   ├── db/                         # SQLite schema, migrations, repositories
+│   ├── agent-ui/                   # AI SDK stream adapters
+│   ├── reports/                    # artifact scan/ingest/evidence parser
 │   ├── agent-client.ts             # provider facade
 │   └── agents/                     # codex/claude backend adapters
-├── src/                            # React 前端
+├── src/                            # React workbench frontend
 ├── reports/                        # 通用报告
 ├── review-analysis-reports/        # 评论分析报告
 ├── category-reports/               # 品类选品报告
@@ -120,15 +131,16 @@ amazon-chat/
 ## 使用方法
 
 1. 打开 `https://amz-chat.alphalong.top/`。
-2. 右上角显示“已连接”后输入命令。
-3. 先用一个 ASIN 做验证，例如 `/review-analysis B000RHMWBQ US`。
-4. 报告生成后在左侧文件树点击预览。
-5. 如果报告未立即出现，点击左侧“刷新”。
+2. 在 `系统配置` 中确认 AI Provider 和 Sorftime MCP key 已保存，或使用 `.env` fallback。
+3. 新建调研会话，输入命令，例如 `/review-analysis B000RHMWBQ US`。
+4. 工具调用会进入右侧运行时间线，不会作为 raw JSON 混进主会话。
+5. 报告生成后打开 `报告工作台` 查看报告、看板、源数据和证据链。
 
 ## 注意事项
 
 - 默认 Codex 后端需要 `OPENAI_API_KEY`，或服务器上的 Codex CLI 已完成登录认证。
 - Sorftime MCP 是 Amazon 数据来源；没有 Sorftime key 时，Agent 可以回复但无法可靠拉取 Amazon 数据。
+- 数据库中的密钥依赖 `APP_ENCRYPTION_KEY` 解密；更换该值会导致已保存密钥无法解密。
 - `helium tank` 等压缩气体类产品存在危险品、运输、FBA 和 SDS 风险，调研结果不能替代合规审查。
 - `npm install` 当前报告 2 个 critical audit 项；本次未自动执行 `npm audit fix`，避免引入行为变更。
 

@@ -22,6 +22,7 @@ sys.path.insert(0, script_dir)
 
 from collect_data import collect_data, create_output_dir, save_json
 from api_client import SorftimeClient
+from evidence_manifest import write_evidence_manifest
 
 
 def get_project_root():
@@ -443,6 +444,10 @@ def validate_evidence_manifest(output_dir, data=None):
             print(f"  ⚠ evidence.json 解析失败: {e}")
 
     data = data or {}
+    if write_evidence_manifest(output_dir, data, overwrite=False):
+        print("  ✓ 已生成基础 evidence.json（数据源/脚本统计/AI 判断）")
+        return True
+
     judgment_fields = [
         ('decision', data.get('decision')),
         ('voc_analysis', data.get('voc_analysis')),

@@ -96,7 +96,7 @@ python scripts/run_analysis.py "keyword" US --final
 1. ✅ 验证分析数据完整性
 2. ✅ 更新 data.json
 3. ✅ 生成完整版 Dashboard（含决策评分、VOC 等）
-4. ⚠️ 检查 evidence.json；若 VOC、壁垒、决策评分等 AI/计算结论缺少证据链，会输出警告
+4. ✅ 检查/生成 evidence.json；脚本会从 data.json 自动生成基础证据链，LLM 仍应补充更细粒度的 VOC、壁垒、评分和决策 claims
 5. ✅ 如果数据不完整，会提示缺失的字段
 
 ### 数据完整性检查
@@ -337,7 +337,7 @@ keywords = client.get_keyword_detail("US", "bluetooth speaker")
 
 ### Step 6: 证据链输出
 
-最终报告必须生成 `evidence.json`，用于前端把结论跳转到源数据。所有 VOC 总结、壁垒评估、决策评分、最终建议都必须写入 `claims`。
+最终报告必须生成 `evidence.json`，用于前端把结论跳转到源数据。`run_analysis.py --final` 会从 `data.json` 自动生成基础证据链；LLM 仍必须把更具体的 VOC 总结、壁垒评估、决策评分、最终建议补充到 `claims`。
 
 ```json
 {

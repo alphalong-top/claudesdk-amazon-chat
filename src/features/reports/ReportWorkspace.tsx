@@ -4,8 +4,8 @@ import remarkGfm from "remark-gfm";
 import { getArtifact, listArtifacts, readArtifactFile, type ArtifactDetail, type ArtifactFile, type ArtifactSummary } from "../../api/reports";
 import {
   artifactFolderLabel,
-  artifactKindDescription,
   artifactKindLabel,
+  artifactPackageSummary,
   artifactTitle,
   evidenceStatusLabel,
   fileDisplayName,
@@ -83,8 +83,8 @@ export function ReportWorkspace({
 
   const dataFiles = useMemo(() => detail?.files.filter((file) => file.role === "data" || file.role === "raw" || file.role === "evidence") || [], [detail]);
   const roleCounts = useMemo(() => detail ? fileRoleSummary(detail.files) : null, [detail]);
-  const activeFilePurpose = activeFile ? filePurpose(activeFile) : "";
   const hasSourceFiles = dataFiles.length > 0;
+  const activeArtifact = detail?.artifact || artifacts.find((artifact) => artifact.id === activeId) || null;
 
   function openEvidenceSource(path: string, nextJsonPath: string | null) {
     const matched = detail?.files.find((file) => file.path.endsWith(path) || file.path === path);
@@ -96,25 +96,35 @@ export function ReportWorkspace({
 
   return (
     <div className="report-workspace-page">
+      <header className="report-workspace-topbar">
+        <div>
+          <p>Report Workbench</p>
+          <h2>报告工作台</h2>
+        </div>
+        <div className="report-workspace-context">
+          {activeArtifact ? <span>{artifactTitle(activeArtifact)}</span> : <span>暂无产物</span>}
+          {onClose ? (
+            <button type="button" className="primary-button" onClick={onClose}>返回聊天</button>
+          ) : (
+            <a className="primary-button" href="/">返回聊天</a>
+          )}
+        </div>
+      </header>
       <aside className="artifact-list-panel">
         <div className="section-heading">
-          <span>调研产物</span>
+          <span>调研产物包</span>
           <div className="section-actions">
             <button type="button" onClick={() => listArtifacts().then(setArtifacts)}>刷新</button>
-            {onClose ? (
-              <button type="button" onClick={onClose}>返回聊天</button>
-            ) : (
-              <a href="/">返回聊天</a>
-            )}
           </div>
         </div>
+        <p className="artifact-list-help">每一项代表一次工作流运行，里面包含主报告、看板、源数据和证据链。</p>
         <div className="artifact-list">
           {artifacts.map((artifact) => (
             <button key={artifact.id} type="button" className={artifact.id === activeId ? "active" : ""} onClick={() => setActiveId(artifact.id)}>
               <span className="artifact-kind-pill">{artifactKindLabel(artifact)}</span>
               <strong>{artifactTitle(artifact)}</strong>
-              <span>{artifactKindDescription(artifact)}</span>
-              <small>{formatArtifactTime(artifact)} · {artifactFolderLabel(artifact)}</small>
+              <span>{artifactPackageSummary(artifact)}</span>
+              <small>{artifactFolderLabel(artifact)}</small>
             </button>
           ))}
         </div>
@@ -140,12 +150,12 @@ export function ReportWorkspace({
             </header>
             <section className="artifact-summary-strip">
               <div>
-                <strong>这是一组调研产物，不是三个孤立文件</strong>
-                <p>{artifactKindDescription(detail.artifact)}</p>
+                <strong>产物关系</strong>
+                <p>当前选择的是一次 {artifactKindLabel(detail.artifact)} 工作流运行：{artifactPackageSummary(detail.artifact)}。下方标签页是这次运行生成的不同文件。</p>
               </div>
               <div>
-                <strong>当前查看：{fileDisplayName(activeFile)}</strong>
-                <p>{activeFilePurpose}</p>
+                <strong>证据口径</strong>
+                <p>{evidenceStatusLabel(detail.evidence.length, hasSourceFiles)}。右侧证据链会标注 数据源 / 脚本统计 / AI 判断，点击后跳到对应源文件。</p>
               </div>
             </section>
             <nav className="file-tabs">

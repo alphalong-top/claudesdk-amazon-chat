@@ -749,10 +749,65 @@ a.secondary-button {
 
 .report-workspace-page {
   display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
   grid-template-columns: 320px minmax(0, 1fr) 380px;
   gap: 0;
   height: 100vh;
   color: var(--ink);
+}
+
+.report-workspace-topbar {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 68px;
+  border-bottom: 1px solid var(--border);
+  background: rgba(251, 250, 247, 0.96);
+  padding: 12px 18px;
+}
+
+.report-workspace-topbar p,
+.report-workspace-topbar h2 {
+  margin: 0;
+}
+
+.report-workspace-topbar p {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.report-workspace-topbar h2 {
+  margin-top: 3px;
+  font-size: 22px;
+}
+
+.report-workspace-context {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  min-width: 0;
+}
+
+.report-workspace-context span {
+  overflow: hidden;
+  max-width: min(42vw, 520px);
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.report-workspace-context a.primary-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
 }
 
 .workspace-overlay {
@@ -785,8 +840,15 @@ a.secondary-button {
   flex-direction: column;
   gap: 8px;
   margin-top: 12px;
-  max-height: calc(100vh - 72px);
+  max-height: calc(100vh - 150px);
   overflow: auto;
+}
+
+.artifact-list-help {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.55;
 }
 
 .artifact-kind-pill {
@@ -1337,6 +1399,16 @@ a.secondary-button {
 @media (max-width: 820px) {
   .report-workspace-page {
     grid-template-columns: 1fr;
+  }
+
+  .report-workspace-topbar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .report-workspace-context {
+    width: 100%;
+    justify-content: space-between;
   }
 
   .artifact-list-panel {

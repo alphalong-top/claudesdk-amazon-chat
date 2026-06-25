@@ -11,6 +11,7 @@ import {
   filePurpose,
   fileRoleSummary,
   formatArtifactTime,
+  artifactPackageSummary,
 } from "./artifactPresentation";
 
 function summary(input: Partial<ArtifactSummary>): ArtifactSummary {
@@ -43,7 +44,15 @@ function file(role: ArtifactFile["role"]): ArtifactFile {
 test("artifactTitle cleans generated folder names into readable titles", () => {
   assert.equal(artifactTitle(summary({ title: "product_research_helium_tank_for_balloons_US_20260625_210000" })), "helium tank for balloons · US");
   assert.equal(artifactTitle(summary({ title: "category_selection_balloons_US_20260625" })), "balloons · US");
+  assert.equal(artifactTitle(summary({ title: "helium_tank_for_balloons_US_20260625" })), "helium tank for balloons · US");
   assert.equal(artifactTitle(summary({ title: "B000RHMWBQ-review-analysis-report" })), "B000RHMWBQ review analysis report");
+});
+
+test("artifactPackageSummary describes a research package without exposing raw filenames", () => {
+  assert.equal(
+    artifactPackageSummary(summary({ title: "helium_tank_for_balloons_US_20260625", metadata: { fileCount: 11 } })),
+    "产品深度调研 · 2026-06-25 · 11 个文件",
+  );
 });
 
 test("artifact presentation explains workflow kind instead of showing bare folders", () => {

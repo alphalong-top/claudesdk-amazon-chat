@@ -42,9 +42,26 @@ function titleFromKnownPattern(value: string): string | null {
   return `${match[1].replace(/[_-]+/g, " ")} · ${match[2].toUpperCase()}`;
 }
 
+function titleFromDatedRunFolder(value: string): string | null {
+  const match = value.match(/^(.+?)[_-]([A-Z]{2})[_-](20\d{6})(?:[_-]\d{6})?$/i);
+  if (!match) return null;
+  return `${match[1].replace(/[_-]+/g, " ")} · ${match[2].toUpperCase()}`;
+}
+
+function runDateFromArtifact(artifact: ArtifactSummary): string | null {
+  const text = `${artifact.title} ${artifact.mainPath}`;
+  const match = text.match(/(20\d{2})(\d{2})(\d{2})/);
+  if (!match) return null;
+  return `${match[1]}-${match[2]}-${match[3]}`;
+}
+
+function metadataNumber(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
 export function artifactTitle(artifact: ArtifactSummary): string {
   const raw = artifact.title || artifact.mainPath.split("/").pop() || "未命名报告";
-  const patterned = titleFromKnownPattern(raw);
+  const patterned = titleFromKnownPattern(raw) || titleFromDatedRunFolder(raw);
   if (patterned) return patterned;
   const cleaned = cleanGeneratedTitle(raw);
   return cleaned || "未命名报告";
@@ -64,6 +81,15 @@ export function artifactKindLabel(artifact: ArtifactSummary): string {
 
 export function artifactKindDescription(artifact: ArtifactSummary): string {
   return KIND_DESCRIPTIONS[artifact.reportKind || ""] || "报告、看板、源数据和证据链会按同一次调研产物组织在一起。";
+}
+
+export function artifactPackageSummary(artifact: ArtifactSummary): string {
+  const parts = [artifactKindLabel(artifact)];
+  const runDate = runDateFromArtifact(artifact);
+  const fileCount = metadataNumber(artifact.metadata.fileCount);
+  if (runDate) parts.push(runDate);
+  if (fileCount !== null) parts.push(`${fileCount} 个文件`);
+  return parts.join(" · ");
 }
 
 export function formatArtifactTime(artifact: ArtifactSummary): string {

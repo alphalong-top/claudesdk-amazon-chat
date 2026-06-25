@@ -1,4 +1,4 @@
-import { Archive, FileText, Pencil, Settings, Trash2 } from "lucide-react";
+import { Archive, FileText, Pencil, Trash2 } from "lucide-react";
 import type { ConversationListItem } from "../../api/conversations";
 import { conversationActionLabels } from "./conversationActions";
 
@@ -15,7 +15,6 @@ export function ConversationSidebar({
   onRename,
   onArchive,
   onOpenReports,
-  onOpenSettings,
   pendingActionId,
 }: {
   conversations: ConversationListItem[];
@@ -26,7 +25,6 @@ export function ConversationSidebar({
   onRename: (id: string) => void;
   onArchive: (id: string) => void;
   onOpenReports: () => void;
-  onOpenSettings: () => void;
   pendingActionId?: string | null;
 }) {
   return (
@@ -42,10 +40,6 @@ export function ConversationSidebar({
       <button type="button" className="sidebar-link" onClick={onOpenReports}>
         <FileText aria-hidden="true" size={15} strokeWidth={2.2} />
         <span>报告工作台</span>
-      </button>
-      <button type="button" className="sidebar-link" onClick={onOpenSettings}>
-        <Settings aria-hidden="true" size={15} strokeWidth={2.2} />
-        <span>系统配置</span>
       </button>
       <div className="section-heading sidebar-heading">
         <span>会话</span>

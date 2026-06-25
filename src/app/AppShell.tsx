@@ -274,7 +274,6 @@ export function AppShell() {
         onRename={renameCurrentConversation}
         onArchive={archiveCurrentConversation}
         onOpenReports={() => openReports()}
-        onOpenSettings={openSettings}
         pendingActionId={pendingConversationActionId}
       />
       <div className="workbench-grid">

@@ -1,0 +1,242 @@
+import crypto from "node:crypto";
+import express from "express";
+import { createUIMessageStream, pipeUIMessageStreamToResponse, type UIMessage } from "ai";
+import { AgentSession } from "../agent-client.js";
+import { appendMessage, createConversation, getConversation, type MessageDto } from "../db/repositories/conversations.js";
+import { createRun, createToolEvent, finishRun, finishRunningToolEvents } from "../db/repositories/runs.js";
+import { getRuntimeConfig } from "../settings/runtime-config.js";
+import { agentToolMessageToData } from "./codex-event-adapter.js";
+import type { ArtifactCreatedData, RunStatusData, ToolEventData } from "./events.js";
+
+type ChatDataParts = {
+  "run-status": RunStatusData;
+  "tool-event": ToolEventData;
+  "artifact-created": ArtifactCreatedData;
+};
+
+type ChatMessage = UIMessage<unknown, ChatDataParts>;
+
+type UnknownRecord = Record<string, unknown>;
+
+function isRecord(value: unknown): value is UnknownRecord {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function extractTextFromMessage(message: unknown): string {
+  if (!isRecord(message)) return "";
+
+  if (typeof message.content === "string") return message.content.trim();
+
+  if (Array.isArray(message.parts)) {
+    return message.parts
+      .map((part) => {
+        if (!isRecord(part)) return "";
+        if (part.type === "text" && typeof part.text === "string") return part.text;
+        return "";
+      })
+      .join("")
+      .trim();
+  }
+
+  return "";
+}
+
+export function extractLastUserText(payload: unknown): string {
+  if (!isRecord(payload) || !Array.isArray(payload.messages)) return "";
+
+  for (let index = payload.messages.length - 1; index >= 0; index -= 1) {
+    const message = payload.messages[index];
+    if (isRecord(message) && message.role === "user") {
+      const text = extractTextFromMessage(message);
+      if (text) return text;
+    }
+  }
+
+  return "";
+}
+
+export function toUiMessages(messages: MessageDto[]): ChatMessage[] {
+  return messages.map((message) => ({
+    id: message.id,
+    role: message.role,
+    parts: [{ type: "text", text: message.content }],
+  }));
+}
+
+function conversationTitleFrom(text: string): string {
+  const normalized = text.replace(/\s+/g, " ").trim();
+  if (!normalized) return "新会话";
+  return normalized.length > 48 ? `${normalized.slice(0, 48)}...` : normalized;
+}
+
+function getConversationId(payload: unknown): string | null {
+  if (!isRecord(payload)) return null;
+  return typeof payload.conversationId === "string" ? payload.conversationId : null;
+}
+
+export const chatRouter = express.Router();
+
+chatRouter.post("/", async (req, res) => {
+  const userText = extractLastUserText(req.body);
+  if (!userText) {
+    res.status(400).json({ error: "No user message found" });
+    return;
+  }
+
+  const requestedConversationId = getConversationId(req.body);
+  const existingConversation = requestedConversationId ? getConversation(requestedConversationId) : null;
+  if (requestedConversationId && !existingConversation) {
+    res.status(404).json({ error: "Conversation not found" });
+    return;
+  }
+
+  const conversation = existingConversation || createConversation({ title: conversationTitleFrom(userText) });
+  const previousMessages = existingConversation?.messages || [];
+  const userMessage = appendMessage({
+    conversationId: conversation.id,
+    role: "user",
+    content: userText,
+  });
+
+  const runtimeConfig = getRuntimeConfig();
+  const run = createRun({
+    conversationId: conversation.id,
+    provider: runtimeConfig.provider,
+    model: runtimeConfig.model,
+  });
+  const assistantMessageId = crypto.randomUUID();
+  const session = new AgentSession(runtimeConfig);
+  let assistantText = "";
+  let textPartId: string | null = null;
+  let runFinished = false;
+
+  res.setHeader("x-conversation-id", conversation.id);
+  res.setHeader("x-run-id", run.id);
+
+  const stream = createUIMessageStream<ChatMessage>({
+    originalMessages: toUiMessages([...previousMessages, userMessage]),
+    execute: async ({ writer }) => {
+      writer.write({ type: "start", messageId: assistantMessageId });
+      writer.write({
+        type: "data-run-status",
+        id: run.id,
+        data: {
+          runId: run.id,
+          status: "running",
+          provider: runtimeConfig.provider,
+          model: runtimeConfig.model,
+        },
+        transient: true,
+      });
+
+      try {
+        session.sendMessage(userText);
+
+        for await (const message of session.getOutputStream()) {
+          if (message.type === "assistant" && message.content) {
+            if (!textPartId) {
+              textPartId = crypto.randomUUID();
+              writer.write({ type: "text-start", id: textPartId });
+            }
+            assistantText += message.content;
+            writer.write({ type: "text-delta", id: textPartId, delta: message.content });
+          }
+
+          if (message.type === "tool_use") {
+            const toolEvent = agentToolMessageToData(run.id, message);
+            if (toolEvent) {
+              createToolEvent({ ...toolEvent, conversationId: conversation.id });
+              writer.write({
+                type: "data-tool-event",
+                id: toolEvent.id,
+                data: toolEvent,
+                transient: false,
+              });
+            }
+          }
+
+          if (message.type === "result") {
+            const status = message.success ? "completed" : "failed";
+            finishRunningToolEvents(run.id, message.success ? "done" : "failed");
+            const finishedRun = finishRun(run.id, {
+              status,
+              errorMessage: message.success ? undefined : "Agent run failed",
+            });
+            runFinished = true;
+            writer.write({
+              type: "data-run-status",
+              id: run.id,
+              data: {
+                runId: run.id,
+                status,
+                provider: runtimeConfig.provider,
+                model: runtimeConfig.model,
+                durationMs: message.duration,
+                error: finishedRun.errorMessage || undefined,
+              },
+              transient: false,
+            });
+            break;
+          }
+
+          if (message.type === "error") {
+            finishRunningToolEvents(run.id, "failed");
+            finishRun(run.id, { status: "failed", errorMessage: message.error || "unknown agent error" });
+            runFinished = true;
+            writer.write({
+              type: "data-run-status",
+              id: run.id,
+              data: {
+                runId: run.id,
+                status: "failed",
+                provider: runtimeConfig.provider,
+                model: runtimeConfig.model,
+                error: message.error || "unknown agent error",
+              },
+              transient: false,
+            });
+            writer.write({ type: "error", errorText: "Agent run failed" });
+            break;
+          }
+        }
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        finishRunningToolEvents(run.id, "failed");
+        finishRun(run.id, { status: "failed", errorMessage: message });
+        runFinished = true;
+        writer.write({
+          type: "data-run-status",
+          id: run.id,
+          data: {
+            runId: run.id,
+            status: "failed",
+            provider: runtimeConfig.provider,
+            model: runtimeConfig.model,
+            error: "Agent run failed",
+          },
+          transient: false,
+        });
+        writer.write({ type: "error", errorText: "Agent run failed" });
+      } finally {
+        session.close();
+        if (textPartId) writer.write({ type: "text-end", id: textPartId });
+        if (!runFinished) {
+          finishRunningToolEvents(run.id, "failed");
+          finishRun(run.id, { status: "cancelled" });
+        }
+        if (assistantText.trim()) {
+          appendMessage({
+            conversationId: conversation.id,
+            role: "assistant",
+            content: assistantText.trim(),
+            metadata: { runId: run.id },
+          });
+        }
+        writer.write({ type: "finish", finishReason: runFinished ? "stop" : "other" });
+      }
+    },
+    onError: () => "Agent run failed",
+  });
+
+  pipeUIMessageStreamToResponse({ response: res, stream });
+});

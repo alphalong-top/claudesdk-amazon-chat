@@ -4,6 +4,7 @@ import dotenv from "dotenv";
 import { fileLog } from "../logger.js";
 import { AMAZON_CHAT_SYSTEM_PROMPT } from "./system-prompt.js";
 import type { AgentMessage, AgentSessionLike } from "./types.js";
+import type { RuntimeConfig } from "../settings/runtime-config.js";
 import type { Thread, ThreadEvent, ThreadItem, Usage } from "@openai/codex-sdk";
 
 dotenv.config();
@@ -16,17 +17,26 @@ export class CodexAgentSession implements AgentSessionLike {
   private pending: string[] = [];
   private resolvers: Array<() => void> = [];
   private closed = false;
+  private runtimeConfig: RuntimeConfig;
 
-  constructor() {
-    this.codex = new Codex({
-      apiKey: process.env.OPENAI_API_KEY || process.env.CODEX_API_KEY,
+  constructor(runtimeConfig?: RuntimeConfig) {
+    this.runtimeConfig = runtimeConfig || {
+      provider: "codex",
+      model: process.env.CODEX_MODEL || "gpt-5.4",
       baseUrl: process.env.OPENAI_BASE_URL,
+      providerApiKey: process.env.OPENAI_API_KEY || process.env.CODEX_API_KEY,
+      sorftimeMcpKey: process.env.SORFTIME_MCP_KEY,
+    };
+    this.codex = new Codex({
+      apiKey: this.runtimeConfig.providerApiKey,
+      baseUrl: this.runtimeConfig.baseUrl,
+      env: this.codexEnv(),
       config: {
         sandbox_workspace_write: { network_access: true },
       },
     });
     this.thread = this.codex.startThread({
-      model: process.env.CODEX_MODEL || "gpt-5.4",
+      model: this.runtimeConfig.model,
       sandboxMode: "workspace-write",
       workingDirectory: path.resolve(process.cwd()),
       skipGitRepoCheck: true,
@@ -50,15 +60,6 @@ export class CodexAgentSession implements AgentSessionLike {
       const started = Date.now();
       let usage: Usage | null = null;
       let emittedAssistantText = false;
-
-      yield {
-        type: "tool_use",
-        toolName: "Codex",
-        toolInput: {
-          provider: "codex",
-          model: process.env.CODEX_MODEL || "gpt-5.4",
-        },
-      };
 
       try {
         const { events } = await this.thread.runStreamed(this.buildPrompt(content));
@@ -112,6 +113,20 @@ export class CodexAgentSession implements AgentSessionLike {
 
 用户消息：
 ${content}`;
+  }
+
+  private codexEnv(): Record<string, string> {
+    const env: Record<string, string> = {};
+    for (const [key, value] of Object.entries(process.env)) {
+      if (value !== undefined) env[key] = value;
+    }
+    if (this.runtimeConfig.providerApiKey) {
+      env.CODEX_API_KEY = this.runtimeConfig.providerApiKey;
+      env.OPENAI_API_KEY = this.runtimeConfig.providerApiKey;
+    }
+    if (this.runtimeConfig.baseUrl) env.OPENAI_BASE_URL = this.runtimeConfig.baseUrl;
+    if (this.runtimeConfig.sorftimeMcpKey) env.SORFTIME_MCP_KEY = this.runtimeConfig.sorftimeMcpKey;
+    return env;
   }
 
   private normalizeEvent(event: ThreadEvent): AgentMessage[] {

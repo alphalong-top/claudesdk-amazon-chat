@@ -5,6 +5,7 @@ import { MessageQueue } from "../message-queue.js";
 import { fileLog } from "../logger.js";
 import { AMAZON_CHAT_SYSTEM_PROMPT } from "./system-prompt.js";
 import type { AgentMessage, AgentSessionLike } from "./types.js";
+import type { RuntimeConfig } from "../settings/runtime-config.js";
 
 dotenv.config();
 
@@ -27,12 +28,21 @@ export class ClaudeAgentSession implements AgentSessionLike {
   private queue = new MessageQueue();
   private outputIterator: AsyncIterator<ClaudeSDKMessage> | null = null;
   private started = false;
+  private runtimeConfig?: RuntimeConfig;
+
+  constructor(runtimeConfig?: RuntimeConfig) {
+    this.runtimeConfig = runtimeConfig;
+  }
 
   private ensureStarted() {
     if (this.started) return;
     this.started = true;
 
-    fileLog("Agent", "Starting Claude SDK | MODEL:", process.env.MODEL || "sonnet", "| BASE_URL:", process.env.ANTHROPIC_BASE_URL || "(default)");
+    const model = this.runtimeConfig?.model || process.env.MODEL || "sonnet";
+    const baseUrl = this.runtimeConfig?.baseUrl || process.env.ANTHROPIC_BASE_URL;
+    const apiKey = this.runtimeConfig?.providerApiKey || process.env.ANTHROPIC_API_KEY;
+
+    fileLog("Agent", "Starting Claude SDK | MODEL:", model, "| BASE_URL:", baseUrl || "(default)");
 
     try {
       const stream = query({
@@ -47,15 +57,16 @@ export class ClaudeAgentSession implements AgentSessionLike {
           ],
           systemPrompt: AMAZON_CHAT_SYSTEM_PROMPT,
           maxTurns: 80,
-          model: process.env.MODEL || "sonnet",
+          model,
           permissionMode: "bypassPermissions",
           stderr: (data: string) => {
             fileLog("SDK.stderr", data.replace(/\n$/, ""));
           },
           env: {
             ...process.env,
-            ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY,
-            ANTHROPIC_BASE_URL: process.env.ANTHROPIC_BASE_URL,
+            ANTHROPIC_API_KEY: apiKey,
+            ANTHROPIC_BASE_URL: baseUrl,
+            SORFTIME_MCP_KEY: this.runtimeConfig?.sorftimeMcpKey || process.env.SORFTIME_MCP_KEY,
           },
         },
       });

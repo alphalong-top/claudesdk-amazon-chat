@@ -3,6 +3,7 @@ import path from "path";
 import { ClaudeAgentSession } from "./claude-agent.js";
 import { CodexAgentSession } from "./codex-agent.js";
 import type { AgentProviderName, AgentRuntimeHealth, AgentSessionLike } from "./types.js";
+import { getRuntimeConfig, type RuntimeConfig } from "../settings/runtime-config.js";
 
 export function getAgentProviderName(): AgentProviderName {
   const raw = (process.env.AGENT_PROVIDER || "codex").toLowerCase();
@@ -10,26 +11,32 @@ export function getAgentProviderName(): AgentProviderName {
   return "codex";
 }
 
-export function createAgentSession(): AgentSessionLike {
-  const provider = getAgentProviderName();
-  if (provider === "claude") return new ClaudeAgentSession();
-  return new CodexAgentSession();
+export function createAgentSession(runtimeConfig?: RuntimeConfig): AgentSessionLike {
+  const provider = runtimeConfig?.provider || getAgentProviderName();
+  if (provider === "claude") return new ClaudeAgentSession(runtimeConfig);
+  return new CodexAgentSession(runtimeConfig);
 }
 
 export function getAgentRuntimeHealth(): AgentRuntimeHealth {
-  const provider = getAgentProviderName();
+  let runtimeConfig: RuntimeConfig | null = null;
+  try {
+    runtimeConfig = getRuntimeConfig();
+  } catch {
+    runtimeConfig = null;
+  }
+  const provider = runtimeConfig?.provider || getAgentProviderName();
   const mcpPath = path.resolve(process.cwd(), ".mcp.json");
   const codexConfigPath = path.resolve(process.cwd(), ".codex", "config.toml");
 
   return {
     provider,
-    model: provider === "claude"
+    model: runtimeConfig?.model || (provider === "claude"
       ? process.env.MODEL || "sonnet"
-      : process.env.CODEX_MODEL || "gpt-5.4",
-    hasProviderKey: provider === "claude"
+      : process.env.CODEX_MODEL || "gpt-5.4"),
+    hasProviderKey: !!runtimeConfig?.providerApiKey || (provider === "claude"
       ? !!process.env.ANTHROPIC_API_KEY
-      : !!process.env.OPENAI_API_KEY,
-    hasSorftimeMcpKey: !!process.env.SORFTIME_MCP_KEY,
+      : !!process.env.OPENAI_API_KEY || !!process.env.CODEX_API_KEY),
+    hasSorftimeMcpKey: !!runtimeConfig?.sorftimeMcpKey || !!process.env.SORFTIME_MCP_KEY,
     hasMcpConfig: fs.existsSync(mcpPath),
     hasCodexConfig: fs.existsSync(codexConfigPath),
   };

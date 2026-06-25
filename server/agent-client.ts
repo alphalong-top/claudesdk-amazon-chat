@@ -1,10 +1,15 @@
 import { createAgentSession } from "./agents/provider.js";
 import type { AgentMessage, AgentSessionLike } from "./agents/types.js";
+import type { RuntimeConfig } from "./settings/runtime-config.js";
 
 export type { AgentMessage as SDKMessage };
 
 export class AgentSession implements AgentSessionLike {
-  private inner = createAgentSession();
+  private inner: AgentSessionLike;
+
+  constructor(runtimeConfig?: RuntimeConfig) {
+    this.inner = createAgentSession(runtimeConfig);
+  }
 
   get provider() {
     return this.inner.provider;

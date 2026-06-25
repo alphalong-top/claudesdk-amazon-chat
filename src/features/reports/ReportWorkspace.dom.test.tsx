@@ -1,0 +1,116 @@
+import { strict as assert } from "node:assert";
+import { afterEach, beforeEach, test } from "node:test";
+import React from "react";
+import { ReportWorkspace } from "./ReportWorkspace";
+import { click, renderReact, setupDom } from "../../test/domTestUtils";
+
+let cleanup: (() => void) | null = null;
+
+const artifact = {
+  id: "artifact-1",
+  type: "report",
+  reportKind: "product-research",
+  title: "helium_tank_for_balloons_US_20260625",
+  rootDir: "product-research-reports",
+  mainPath: "product-research-reports/helium_tank_for_balloons_US_20260625/report.md",
+  metadata: { folder: "product-research-reports/helium_tank_for_balloons_US_20260625", fileCount: 3 },
+  createdAt: Date.parse("2026-06-25T10:00:00Z"),
+  updatedAt: Date.parse("2026-06-25T10:10:00Z"),
+};
+
+const files = [
+  {
+    id: "file-report",
+    artifactId: artifact.id,
+    path: artifact.mainPath,
+    role: "main",
+    mediaType: "text/markdown",
+    sizeBytes: 120,
+    createdAt: artifact.createdAt,
+  },
+  {
+    id: "file-data",
+    artifactId: artifact.id,
+    path: "product-research-reports/helium_tank_for_balloons_US_20260625/data.json",
+    role: "data",
+    mediaType: "application/json",
+    sizeBytes: 120,
+    createdAt: artifact.createdAt,
+  },
+] as const;
+
+beforeEach(() => {
+  setupDom();
+  globalThis.fetch = async (input) => {
+    const url = String(input);
+    if (url === "/api/artifacts") {
+      return Response.json([artifact]);
+    }
+    if (url === "/api/artifacts/artifact-1") {
+      return Response.json({
+        artifact,
+        files,
+        evidence: [
+          {
+            id: "evidence-1",
+            artifactId: artifact.id,
+            claimId: "market-top100-sales",
+            claimText: "Top100 月销量为 12000",
+            claimKind: "source_data",
+            sourceFilePath: "data.json",
+            jsonPath: "$.market.sales",
+            rowSelector: {},
+            quote: "sales: 12000",
+            createdAt: artifact.createdAt,
+          },
+        ],
+      });
+    }
+    if (url.startsWith("/api/artifacts/file/")) {
+      const decoded = decodeURIComponent(url.replace("/api/artifacts/file/", ""));
+      if (decoded.endsWith("report.md")) return new Response("# 主报告\n\n内容");
+      if (decoded.endsWith("data.json")) return Response.json({ market: { sales: 12000 } });
+    }
+    return new Response("not found", { status: 404 });
+  };
+});
+
+afterEach(() => {
+  cleanup?.();
+  cleanup = null;
+});
+
+test("report workspace explains artifact packages and can return to chat", async () => {
+  let closed = false;
+  const rendered = await renderReact(<ReportWorkspace onClose={() => { closed = true; }} />);
+  cleanup = rendered.cleanup;
+
+  await new Promise((resolve) => setTimeout(resolve, 20));
+
+  assert.match(rendered.container.textContent || "", /调研产物包/);
+  assert.match(rendered.container.textContent || "", /helium tank for balloons · US/);
+  assert.match(rendered.container.textContent || "", /产物关系/);
+  assert.match(rendered.container.textContent || "", /证据口径/);
+
+  const returnButton = Array.from(rendered.container.querySelectorAll("button"))
+    .find((button) => button.textContent === "返回聊天");
+  assert.ok(returnButton);
+  await click(returnButton);
+  assert.equal(closed, true);
+});
+
+test("evidence click opens source data at json path", async () => {
+  const rendered = await renderReact(<ReportWorkspace onClose={() => undefined} />);
+  cleanup = rendered.cleanup;
+
+  await new Promise((resolve) => setTimeout(resolve, 20));
+
+  const evidenceButton = Array.from(rendered.container.querySelectorAll("button"))
+    .find((button) => button.textContent?.includes("Top100 月销量"));
+  assert.ok(evidenceButton);
+  await click(evidenceButton);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+
+  assert.match(rendered.container.textContent || "", /\$\.market\.sales/);
+  assert.match(rendered.container.textContent || "", /12000/);
+});

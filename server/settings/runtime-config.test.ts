@@ -72,6 +72,7 @@ test("web runtime refuses environment provider key fallback", () => {
       SORFTIME_MCP_KEY: "env-mcp-key",
     },
     allowEnvProviderFallback: false,
+    allowEnvSorftimeFallback: false,
   });
 
   assert.equal(config.provider, "codex");
@@ -80,7 +81,7 @@ test("web runtime refuses environment provider key fallback", () => {
   assert.equal(config.sorftimeMcpKey, "db-mcp-key");
 });
 
-test("web runtime ignores environment provider and model fallback", () => {
+test("web runtime ignores environment provider, model, and Sorftime MCP fallback", () => {
   const config = resolveRuntimeConfigFromSources({
     dbSettings: {},
     env: {
@@ -92,11 +93,12 @@ test("web runtime ignores environment provider and model fallback", () => {
       SORFTIME_MCP_KEY: "env-mcp-key",
     },
     allowEnvProviderFallback: false,
+    allowEnvSorftimeFallback: false,
   });
 
   assert.equal(config.provider, "codex");
   assert.equal(config.model, "gpt-5.4");
   assert.equal(config.baseUrl, undefined);
   assert.equal(config.providerApiKey, undefined);
-  assert.equal(config.sorftimeMcpKey, "env-mcp-key");
+  assert.equal(config.sorftimeMcpKey, undefined);
 });

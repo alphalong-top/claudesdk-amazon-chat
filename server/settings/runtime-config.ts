@@ -16,10 +16,12 @@ export interface RuntimeSourceInput {
   dbSettings: Partial<RuntimeConfig>;
   env: NodeJS.ProcessEnv;
   allowEnvProviderFallback?: boolean;
+  allowEnvSorftimeFallback?: boolean;
 }
 
 export function resolveRuntimeConfigFromSources(input: RuntimeSourceInput): RuntimeConfig {
   const allowEnvProviderFallback = input.allowEnvProviderFallback !== false;
+  const allowEnvSorftimeFallback = input.allowEnvSorftimeFallback !== false;
   const provider =
     input.dbSettings.provider ||
     (allowEnvProviderFallback && input.env.AGENT_PROVIDER === "claude" ? "claude" : "codex");
@@ -35,7 +37,9 @@ export function resolveRuntimeConfigFromSources(input: RuntimeSourceInput): Runt
     (allowEnvProviderFallback
       ? (provider === "claude" ? input.env.ANTHROPIC_API_KEY : (input.env.OPENAI_API_KEY || input.env.CODEX_API_KEY))
       : undefined);
-  const sorftimeMcpKey = input.dbSettings.sorftimeMcpKey || input.env.SORFTIME_MCP_KEY;
+  const sorftimeMcpKey =
+    input.dbSettings.sorftimeMcpKey ||
+    (allowEnvSorftimeFallback ? input.env.SORFTIME_MCP_KEY : undefined);
 
   return { provider, model, baseUrl, providerApiKey, sorftimeMcpKey };
 }
@@ -92,5 +96,6 @@ export function getRuntimeConfigForWebChat(): RuntimeConfig {
     dbSettings,
     env: process.env,
     allowEnvProviderFallback: false,
+    allowEnvSorftimeFallback: false,
   });
 }

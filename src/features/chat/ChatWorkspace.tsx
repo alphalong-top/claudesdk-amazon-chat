@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { WorkbenchMessage } from "../../types/workbench";
+import { shouldShowSettingsLink } from "./chatErrors";
 import { commandMenuOpen, filterWorkflowCommands, workflowCommands, type WorkflowCommand } from "./workflowCommands";
 
 function messageText(message: WorkbenchMessage): string {
@@ -100,7 +101,7 @@ export function ChatWorkspace({
         {error ? (
           <div className="chat-error">
             <span>{error}</span>
-            <a href="/?workspace=settings">打开系统配置</a>
+            {shouldShowSettingsLink(error) ? <a href="/?workspace=settings">打开系统配置</a> : null}
           </div>
         ) : null}
         {showCommandMenu ? (

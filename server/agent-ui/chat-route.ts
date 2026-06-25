@@ -5,6 +5,7 @@ import { AgentSession } from "../agent-client.js";
 import { appendMessage, createConversation, getConversation, type MessageDto } from "../db/repositories/conversations.js";
 import { createRun, createToolEvent, finishRun, finishRunningToolEvents } from "../db/repositories/runs.js";
 import { getRuntimeConfigForWebChat, type RuntimeConfig } from "../settings/runtime-config.js";
+import { validateWorkflowCommandText } from "./command-validation.js";
 import { agentToolMessageToData } from "./codex-event-adapter.js";
 import type { ArtifactCreatedData, RunStatusData, ToolEventData } from "./events.js";
 
@@ -78,6 +79,9 @@ export function validateWebChatRuntimeConfig(runtimeConfig: RuntimeConfig): stri
   if (!runtimeConfig.providerApiKey) {
     return "请先在系统配置中保存前端专用 AI API Key。Web 聊天不会使用服务器 .env 或本地 Codex 登录态。";
   }
+  if (!runtimeConfig.sorftimeMcpKey) {
+    return "请先在系统配置中保存 Sorftime MCP Key。Web 聊天不会使用服务器 .env、.mcp.json 或 .codex/config.toml 作为兜底。";
+  }
   return null;
 }
 
@@ -87,6 +91,12 @@ chatRouter.post("/", async (req, res) => {
   const userText = extractLastUserText(req.body);
   if (!userText) {
     res.status(400).json({ error: "No user message found" });
+    return;
+  }
+
+  const commandError = validateWorkflowCommandText(userText);
+  if (commandError) {
+    res.status(commandError.status).json(commandError);
     return;
   }
 

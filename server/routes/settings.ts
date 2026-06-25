@@ -1,7 +1,7 @@
 import express from "express";
 import { getJsonSetting, getSecretPreview, setJsonSetting, setSecret, deleteSecret } from "../db/repositories/settings.js";
 import { PROVIDER_DEFAULTS } from "../settings/defaults.js";
-import { getRuntimeConfigForLocalAgent, getRuntimeConfigForWebChat } from "../settings/runtime-config.js";
+import { getRuntimeConfigForWebChat } from "../settings/runtime-config.js";
 
 export const settingsRouter = express.Router();
 
@@ -50,10 +50,12 @@ settingsRouter.post("/provider/test", (_req, res) => {
 });
 
 settingsRouter.post("/sorftime/test", (_req, res) => {
-  const config = getRuntimeConfigForLocalAgent();
+  const config = getRuntimeConfigForWebChat();
   res.json({
     ok: !!config.sorftimeMcpKey,
-    message: config.sorftimeMcpKey ? "Sorftime MCP key is present." : "Sorftime MCP key is missing.",
+    message: config.sorftimeMcpKey
+      ? "前端 Sorftime MCP 配置可用。"
+      : "前端 Sorftime MCP Key 未保存。Web 聊天不会使用服务器 .env、.mcp.json 或 .codex/config.toml 兜底。",
   });
 });
 

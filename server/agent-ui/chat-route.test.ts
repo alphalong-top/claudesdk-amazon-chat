@@ -60,7 +60,19 @@ test("validateWebChatRuntimeConfig requires frontend-saved provider key", () => 
       provider: "codex",
       model: "gpt-5.4",
       providerApiKey: "db-provider-key",
+      sorftimeMcpKey: "db-mcp-key",
     }),
     null,
+  );
+});
+
+test("validateWebChatRuntimeConfig requires frontend-saved Sorftime MCP key", () => {
+  assert.equal(
+    validateWebChatRuntimeConfig({
+      provider: "codex",
+      model: "gpt-5.4",
+      providerApiKey: "db-provider-key",
+    }),
+    "请先在系统配置中保存 Sorftime MCP Key。Web 聊天不会使用服务器 .env、.mcp.json 或 .codex/config.toml 作为兜底。",
   );
 });

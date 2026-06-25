@@ -72,15 +72,18 @@ PORT=3005
 
 不要提交 `.env`、`.mcp.json`、`.codex/config.toml`。
 
-网页聊天必须在 `系统配置` 中保存 AI Provider API Key。Web `/api/chat` 不会使用 `.env`、服务器 Codex 登录态或后端默认 AI key 作为兜底。
+网页聊天必须在 `系统配置` 中保存：
+
+- 前端聊天专用 AI Provider API Key。
+- 前端聊天专用 Sorftime MCP Key。
+
+Web `/api/chat` 不会使用 `.env`、服务器 Codex 登录态、后端默认 AI key、`.mcp.json` 或 `.codex/config.toml` 作为兜底。缺少 AI key 或 Sorftime MCP key 时，页面会提示用户先打开系统配置。
 
 `.env` 中的 AI 配置用于：
 
 - 在项目目录直接打开 Codex 时给本地 agent 使用。
 - 服务健康检查和本地运维诊断。
-- Sorftime MCP fallback（`SORFTIME_MCP_KEY`、`.mcp.json`、`.codex/config.toml`）。
-
-Sorftime MCP key 仍可从数据库配置或 `.env` fallback 读取，因为它是数据源配置，不是前端用户的 AI 额度。
+- 本地 Codex/脚本备用路径的 Sorftime MCP fallback（`SORFTIME_MCP_KEY`、`.mcp.json`、`.codex/config.toml`）。
 
 ## 获取 Sorftime MCP Key
 
@@ -168,17 +171,29 @@ amazon-chat/
 ## 使用方法
 
 1. 打开 `https://amz-chat.alphalong.top/`。
-2. 在 `系统配置` 中保存前端聊天专用 AI Provider API Key；Web 聊天不会使用服务器 `.env` 里的 AI key。
-3. 确认 Sorftime MCP key 已保存，或使用服务器 `.env`/`.mcp.json`/`.codex/config.toml` fallback。
-4. 新建调研会话，输入 `/` 选择工作流，或点击工作流卡片把命令模板填入输入框。
-5. 修改关键词、ASIN、站点等参数后发送，例如 `/review-analysis B000RHMWBQ US`。
+2. 在 `系统配置` 中保存前端聊天专用 AI Provider API Key 和 Sorftime MCP Key；Web 聊天不会使用服务器 `.env`、`.mcp.json` 或 `.codex/config.toml` 兜底。
+3. 新建调研会话，输入 `/` 选择工作流，或点击工作流卡片把命令模板填入输入框。
+4. 修改关键词、ASIN、站点等参数后发送，例如 `/review-analysis B000RHMWBQ US`。
+5. 如果斜杆命令参数不正确，页面会直接提示正确用法，不会启动 Agent 或创建运行。
 6. 工具调用会进入右侧运行时间线，不会作为 raw JSON 混进主会话。
 7. 报告生成后打开 `报告工作台` 查看报告、看板、源数据和证据链。
 
+## 直接在项目目录使用 Codex
+
+在 `/root/repos/alphalong-top/claudesdk-amazon-chat` 目录直接启动 Codex 时，也可以使用全部五个项目功能：
+
+- `/amazon-analyse {ASIN} {site}`
+- `/review-analysis {ASIN} {site}`
+- `/keyword-research {ASIN} {site}`
+- `/category-selection {category-or-nodeId} {site} --limit N`
+- `/product-research "{keyword}" {site}`
+
+这条本地路径读取 `AGENTS.md` 和 `.agents/skills/`，Sorftime MCP 可从 `SORFTIME_MCP_KEY`、`.mcp.json` 或 `.codex/config.toml` 获取。它是给项目内 Codex/CLI skill 备用工作流使用的，不等同于浏览器 Web 聊天的密钥来源。
+
 ## 注意事项
 
-- Web 聊天必须先在 `系统配置` 保存 AI Provider API Key；服务器 `.env` 的 AI key 只给本地 Codex/运维使用。
-- Sorftime MCP 是 Amazon 数据来源；没有 Sorftime key 时，Agent 可以回复但无法可靠拉取 Amazon 数据。
+- Web 聊天必须先在 `系统配置` 保存 AI Provider API Key 和 Sorftime MCP Key；服务器 `.env`、`.mcp.json`、`.codex/config.toml` 只给本地 Codex/运维使用。
+- Sorftime MCP 是 Amazon 数据来源；Web 聊天没有前端保存的 Sorftime key 时会提示配置，不会启动调研运行。
 - 数据库中的密钥依赖 `APP_ENCRYPTION_KEY` 解密；更换该值会导致已保存密钥无法解密。
 - `helium tank` 等压缩气体类产品存在危险品、运输、FBA 和 SDS 风险，调研结果不能替代合规审查。
 - `npm install` 当前报告 2 个 critical audit 项；本次未自动执行 `npm audit fix`，避免引入行为变更。

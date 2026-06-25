@@ -22,7 +22,11 @@ Supported sites: `US`, `GB`, `DE`, `FR`, `IN`, `CA`, `JP`, `ES`, `IT`, `MX`, `AE
 
 ## Data Source
 
-Sorftime MCP is the market data source. Do not invent market data when the MCP endpoint is unavailable. Prefer database-backed settings, then `SORFTIME_MCP_KEY` together with generated `.mcp.json` or `.codex/config.toml`.
+Sorftime MCP is the market data source. Do not invent market data when the MCP endpoint is unavailable.
+
+For Web chat, Sorftime MCP must come from the database-backed System Settings secret. If it is missing, `/api/chat` must stop and prompt the browser user to configure it.
+
+For direct Codex runs launched inside this project and CLI skill fallback workflows, use `SORFTIME_MCP_KEY` together with generated `.mcp.json` or `.codex/config.toml`.
 
 ## Runtime Configuration
 
@@ -30,7 +34,9 @@ Provider and Sorftime MCP credentials may be saved from the System Settings page
 
 Web chat must use the provider API key saved from the frontend settings page. Do not let `/api/chat` fall back to `.env`, server-side Codex login, `OPENAI_API_KEY`, `CODEX_API_KEY`, or `ANTHROPIC_API_KEY`.
 
-The backend `.env` AI configuration is for local Codex runs launched directly inside this project and for operational diagnostics, not for browser users. Sorftime MCP may still fall back to database settings, `SORFTIME_MCP_KEY`, `.mcp.json`, or `.codex/config.toml` because it is the market data source.
+Web chat must also use the Sorftime MCP key saved from the frontend settings page. Do not let `/api/chat` fall back to `.env`, `SORFTIME_MCP_KEY`, `.mcp.json`, or `.codex/config.toml` when the browser user has not configured it.
+
+The backend `.env` AI configuration is for local Codex runs launched directly inside this project and for operational diagnostics, not for browser users. The local Codex path can use all five project commands through `AGENTS.md` and `.agents/skills/`.
 
 ## Production Deployment
 

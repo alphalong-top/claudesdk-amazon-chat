@@ -1,7 +1,8 @@
 import express from "express";
 import { getJsonSetting, getSecretPreview, setJsonSetting, setSecret, deleteSecret } from "../db/repositories/settings.js";
 import { PROVIDER_DEFAULTS } from "../settings/defaults.js";
-import { getRuntimeConfigForWebChat } from "../settings/runtime-config.js";
+import { getRuntimeConfigForWebChat, resolveWebChatFallbackOptions } from "../settings/runtime-config.js";
+import { providerTestMessage, sorftimeTestMessage, webChatFallbackSummary } from "../settings/settings-summary.js";
 
 export const settingsRouter = express.Router();
 
@@ -13,6 +14,9 @@ settingsRouter.get("/", (_req, res) => {
     defaults: { providers: PROVIDER_DEFAULTS },
     provider,
     sorftime,
+    runtime: {
+      webChatFallback: webChatFallbackSummary(resolveWebChatFallbackOptions(process.env)),
+    },
     secrets: {
       providerApiKey: getSecretPreview("provider_api_key"),
       sorftimeMcpKey: getSecretPreview("sorftime_mcp_key"),
@@ -38,24 +42,24 @@ settingsRouter.put("/sorftime", (req, res) => {
 
 settingsRouter.post("/provider/test", (_req, res) => {
   const config = getRuntimeConfigForWebChat();
+  const fallback = webChatFallbackSummary(resolveWebChatFallbackOptions(process.env));
+  const ok = !!config.providerApiKey && !!config.model;
   res.json({
-    ok: !!config.providerApiKey && !!config.model,
+    ok,
     provider: config.provider,
     model: config.model,
     baseUrl: config.baseUrl,
-    message: config.providerApiKey
-      ? "前端 AI 配置可用。"
-      : "前端 AI API Key 未保存。Web 聊天不会使用服务器 .env 或本地 Codex 登录态。",
+    message: providerTestMessage(ok, fallback.ai),
   });
 });
 
 settingsRouter.post("/sorftime/test", (_req, res) => {
   const config = getRuntimeConfigForWebChat();
+  const fallback = webChatFallbackSummary(resolveWebChatFallbackOptions(process.env));
+  const ok = !!config.sorftimeMcpKey;
   res.json({
-    ok: !!config.sorftimeMcpKey,
-    message: config.sorftimeMcpKey
-      ? "前端 Sorftime MCP 配置可用。"
-      : "前端 Sorftime MCP Key 未保存。Web 聊天不会使用服务器 .env、.mcp.json 或 .codex/config.toml 兜底。",
+    ok,
+    message: sorftimeTestMessage(ok, fallback.mcp),
   });
 });
 

@@ -1,7 +1,17 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import type { ArtifactFile, ArtifactSummary } from "../../api/reports";
-import { artifactFolderLabel, artifactTitle, fileRoleSummary, formatArtifactTime } from "./artifactPresentation";
+import {
+  artifactFolderLabel,
+  artifactKindDescription,
+  artifactKindLabel,
+  artifactTitle,
+  evidenceStatusLabel,
+  fileDisplayName,
+  filePurpose,
+  fileRoleSummary,
+  formatArtifactTime,
+} from "./artifactPresentation";
 
 function summary(input: Partial<ArtifactSummary>): ArtifactSummary {
   return {
@@ -31,14 +41,21 @@ function file(role: ArtifactFile["role"]): ArtifactFile {
 }
 
 test("artifactTitle cleans generated folder names into readable titles", () => {
-  assert.equal(artifactTitle(summary({ title: "product_research_helium_tank_US_20260625_210000" })), "product research helium tank US");
+  assert.equal(artifactTitle(summary({ title: "product_research_helium_tank_for_balloons_US_20260625_210000" })), "helium tank for balloons · US");
+  assert.equal(artifactTitle(summary({ title: "category_selection_balloons_US_20260625" })), "balloons · US");
   assert.equal(artifactTitle(summary({ title: "B000RHMWBQ-review-analysis-report" })), "B000RHMWBQ review analysis report");
+});
+
+test("artifact presentation explains workflow kind instead of showing bare folders", () => {
+  assert.equal(artifactKindLabel(summary({ reportKind: "product-research" })), "产品深度调研");
+  assert.equal(artifactKindLabel(summary({ reportKind: "category-selection" })), "品类选品");
+  assert.match(artifactKindDescription(summary({ reportKind: "product-research" })), /VOC/);
 });
 
 test("artifactFolderLabel keeps the report family and folder visible", () => {
   assert.equal(
     artifactFolderLabel(summary({ rootDir: "product-research-reports", mainPath: "product-research-reports/run-a/report.md" })),
-    "product-research-reports / run-a",
+    "产品深度调研 / run-a",
   );
 });
 
@@ -51,6 +68,19 @@ test("fileRoleSummary counts files by user-facing role", () => {
     evidence: 1,
     attachment: 0,
   });
+});
+
+test("fileDisplayName and filePurpose describe files as a report package", () => {
+  assert.equal(fileDisplayName({ ...file("main"), path: "product-research-reports/run/report.md", mediaType: "text/markdown" }), "主报告");
+  assert.equal(fileDisplayName({ ...file("dashboard"), path: "product-research-reports/run/dashboard.html", mediaType: "text/html" }), "交互看板");
+  assert.equal(fileDisplayName({ ...file("evidence"), path: "product-research-reports/run/evidence.json" }), "证据链索引");
+  assert.match(filePurpose(file("raw")), /原始/);
+});
+
+test("evidenceStatusLabel distinguishes structured and legacy reports", () => {
+  assert.equal(evidenceStatusLabel(3, true), "已接入 3 条源证据");
+  assert.equal(evidenceStatusLabel(0, true), "旧报告或未生成 evidence.json");
+  assert.equal(evidenceStatusLabel(0, false), "暂无源数据文件");
 });
 
 test("formatArtifactTime renders a short local timestamp", () => {

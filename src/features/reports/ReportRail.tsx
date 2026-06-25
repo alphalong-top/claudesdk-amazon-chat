@@ -1,26 +1,15 @@
-import { useMemo } from "react";
-import type { ReportFile } from "../../types";
-import { flattenReportTree, primaryReportFiles } from "./reportTree";
-
-function kindLabel(kind: string) {
-  if (kind === "markdown") return "MD";
-  if (kind === "html") return "HTML";
-  if (kind === "json") return "JSON";
-  if (kind === "csv") return "CSV";
-  return "FILE";
-}
+import type { ArtifactSummary } from "../../api/reports";
+import { artifactFolderLabel, artifactKindLabel, artifactTitle, formatArtifactTime } from "./artifactPresentation";
 
 export function ReportRail({
   files,
   onOpen,
   onRefresh,
 }: {
-  files: ReportFile[];
+  files: ArtifactSummary[];
   onOpen: (path: string) => void;
   onRefresh: () => void;
 }) {
-  const reports = useMemo(() => primaryReportFiles(flattenReportTree(files)).slice(0, 12), [files]);
-
   return (
     <section className="report-rail">
       <div className="section-heading">
@@ -28,15 +17,15 @@ export function ReportRail({
         <button type="button" onClick={onRefresh}>刷新</button>
       </div>
       <div className="report-list">
-        {reports.length === 0 ? (
+        {files.length === 0 ? (
           <p className="empty-note">分析完成后，报告会自动出现在这里。</p>
         ) : (
-          reports.map((file) => (
-            <button key={file.path} type="button" className="report-row" onClick={() => onOpen(file.path)}>
-              <span className="report-kind">{kindLabel(file.kind)}</span>
+          files.slice(0, 12).map((artifact) => (
+            <button key={artifact.id} type="button" className="report-row" onClick={() => onOpen(artifact.mainPath)}>
+              <span className="report-kind">{artifactKindLabel(artifact).slice(0, 2)}</span>
               <span className="report-main">
-                <span className="report-name">{file.name}</span>
-                <span className="report-group">{file.group}</span>
+                <span className="report-name">{artifactTitle(artifact)}</span>
+                <span className="report-group">{artifactKindLabel(artifact)} · {formatArtifactTime(artifact)} · {artifactFolderLabel(artifact)}</span>
               </span>
             </button>
           ))

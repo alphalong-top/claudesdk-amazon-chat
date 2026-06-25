@@ -22,6 +22,14 @@ export interface SettingsPayload {
     mcpUrl?: string;
     enabled?: boolean;
   };
+  runtime: {
+    webChatFallback: {
+      enabled: boolean;
+      ai: boolean;
+      mcp: boolean;
+      description: string;
+    };
+  };
   secrets: {
     providerApiKey: SecretPreview;
     sorftimeMcpKey: SecretPreview;

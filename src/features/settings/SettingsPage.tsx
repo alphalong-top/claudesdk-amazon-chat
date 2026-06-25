@@ -105,6 +105,19 @@ export function SettingsPage({ onClose }: { onClose?: () => void }) {
 
       {status ? <div className="settings-status">{status}</div> : null}
 
+      {settings ? (
+        <section className={`settings-runtime ${settings.runtime.webChatFallback.enabled ? "enabled" : ""}`}>
+          <div>
+            <strong>Web 聊天后端兜底</strong>
+            <p>{settings.runtime.webChatFallback.description}</p>
+          </div>
+          <div className="runtime-flags">
+            <span className={settings.runtime.webChatFallback.ai ? "on" : ""}>AI {settings.runtime.webChatFallback.ai ? "开启" : "关闭"}</span>
+            <span className={settings.runtime.webChatFallback.mcp ? "on" : ""}>MCP {settings.runtime.webChatFallback.mcp ? "开启" : "关闭"}</span>
+          </div>
+        </section>
+      ) : null}
+
       <section className="settings-grid">
         <form className="settings-card" onSubmit={(event) => { event.preventDefault(); saveProvider(); }}>
           <div className="section-heading"><span>AI Provider</span></div>

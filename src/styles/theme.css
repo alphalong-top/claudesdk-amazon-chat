@@ -293,6 +293,49 @@ a.secondary-button {
   box-shadow: 0 10px 26px rgba(54, 50, 42, 0.12);
 }
 
+.floating-settings-button {
+  position: fixed;
+  right: 392px;
+  top: 18px;
+  z-index: 25;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: rgba(251, 250, 247, 0.94);
+  color: var(--ink);
+  box-shadow: 0 10px 26px rgba(54, 50, 42, 0.1);
+}
+
+.floating-settings-button:hover {
+  border-color: rgba(23, 108, 104, 0.35);
+  color: var(--accent);
+}
+
+.floating-settings-button::after {
+  position: absolute;
+  top: calc(100% + 7px);
+  right: 0;
+  pointer-events: none;
+  border-radius: 6px;
+  background: var(--ink);
+  color: #fff;
+  content: attr(data-tooltip);
+  opacity: 0;
+  padding: 4px 7px;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 800;
+  transition: opacity 120ms ease;
+}
+
+.floating-settings-button:hover::after,
+.floating-settings-button:focus-visible::after {
+  opacity: 1;
+}
+
 .workbench-grid {
   display: grid;
   grid-template-columns: minmax(520px, 1fr) 360px;
@@ -706,7 +749,7 @@ a.secondary-button {
 
 .report-workspace-page {
   display: grid;
-  grid-template-columns: 280px minmax(0, 1fr) 360px;
+  grid-template-columns: 320px minmax(0, 1fr) 380px;
   gap: 0;
   height: 100vh;
   color: var(--ink);
@@ -746,6 +789,16 @@ a.secondary-button {
   overflow: auto;
 }
 
+.artifact-kind-pill {
+  width: fit-content;
+  border-radius: 999px;
+  background: #e9f1ef;
+  color: var(--accent);
+  padding: 3px 7px;
+  font-size: 11px;
+  font-weight: 900;
+}
+
 .artifact-list button,
 .source-file-list button {
   display: flex;
@@ -768,8 +821,7 @@ a.secondary-button {
 }
 
 .artifact-list strong,
-.source-file-list strong,
-.source-file-list span {
+.source-file-list strong {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -786,6 +838,16 @@ a.secondary-button {
   font-size: 12px;
 }
 
+.artifact-list button > span:not(.artifact-kind-pill),
+.source-file-list span {
+  display: -webkit-box;
+  overflow: hidden;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.45;
+}
+
 .artifact-list small {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -794,7 +856,7 @@ a.secondary-button {
 
 .artifact-reader {
   display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-rows: auto auto auto minmax(0, 1fr);
   min-width: 0;
   min-height: 0;
   padding: 18px;
@@ -841,6 +903,33 @@ a.secondary-button {
   font-size: 12px;
 }
 
+.artifact-summary-strip {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 0.72fr);
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.artifact-summary-strip > div {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: rgba(251, 250, 247, 0.86);
+  padding: 11px 12px;
+}
+
+.artifact-summary-strip strong {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 13px;
+}
+
+.artifact-summary-strip p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
 .file-tabs {
   display: flex;
   gap: 8px;
@@ -850,13 +939,29 @@ a.secondary-button {
 }
 
 .file-tabs button {
+  display: grid;
+  gap: 3px;
+  min-width: 118px;
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: 8px;
   background: rgba(251, 250, 247, 0.75);
-  padding: 7px 11px;
+  padding: 8px 10px;
   color: var(--muted);
+  text-align: left;
+}
+
+.file-tabs span {
+  color: var(--ink);
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 900;
+}
+
+.file-tabs small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 11px;
 }
 
 .file-tabs button.active {
@@ -1130,6 +1235,57 @@ a.secondary-button {
   font-weight: 800;
 }
 
+.settings-runtime {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+  padding: 13px 14px;
+}
+
+.settings-runtime.enabled {
+  border-color: rgba(23, 108, 104, 0.3);
+  background: #f3fbf9;
+}
+
+.settings-runtime strong {
+  display: block;
+  margin-bottom: 4px;
+}
+
+.settings-runtime p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.runtime-flags {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  align-content: flex-start;
+}
+
+.runtime-flags span {
+  border-radius: 999px;
+  background: #eee8dc;
+  color: var(--muted);
+  padding: 5px 9px;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.runtime-flags span.on {
+  background: rgba(23, 108, 104, 0.12);
+  color: var(--accent);
+}
+
 .settings-copy strong {
   display: block;
   margin-bottom: 5px;
@@ -1166,11 +1322,15 @@ a.secondary-button {
 
 @media (max-width: 1180px) {
   .report-workspace-page {
-    grid-template-columns: 220px minmax(0, 1fr);
+    grid-template-columns: 260px minmax(0, 1fr);
   }
 
   .artifact-evidence-panel {
     display: none;
+  }
+
+  .floating-settings-button {
+    right: 18px;
   }
 }
 
@@ -1195,6 +1355,10 @@ a.secondary-button {
 
   .right-rail {
     display: none;
+  }
+
+  .floating-settings-button {
+    right: 18px;
   }
 }
 
@@ -1222,5 +1386,9 @@ a.secondary-button {
   .chat-message {
     grid-template-columns: 1fr;
     gap: 4px;
+  }
+
+  .artifact-summary-strip {
+    grid-template-columns: 1fr;
   }
 }

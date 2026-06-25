@@ -2,12 +2,23 @@ import { useEffect, useMemo, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { getArtifact, listArtifacts, readArtifactFile, type ArtifactDetail, type ArtifactFile, type ArtifactSummary } from "../../api/reports";
-import { artifactFolderLabel, artifactTitle, fileRoleSummary, formatArtifactTime, roleCountLabel } from "./artifactPresentation";
+import {
+  artifactFolderLabel,
+  artifactKindDescription,
+  artifactKindLabel,
+  artifactTitle,
+  evidenceStatusLabel,
+  fileDisplayName,
+  filePurpose,
+  fileRoleSummary,
+  formatArtifactTime,
+  roleCountLabel,
+} from "./artifactPresentation";
 import { EvidenceDrawer } from "./EvidenceDrawer";
 import { SourceDataViewer } from "./SourceDataViewer";
 
 function roleLabel(role: ArtifactFile["role"]) {
-  if (role === "main") return "报告";
+  if (role === "main") return "主报告";
   if (role === "dashboard") return "看板";
   if (role === "data") return "数据";
   if (role === "raw") return "原始";
@@ -72,6 +83,8 @@ export function ReportWorkspace({
 
   const dataFiles = useMemo(() => detail?.files.filter((file) => file.role === "data" || file.role === "raw" || file.role === "evidence") || [], [detail]);
   const roleCounts = useMemo(() => detail ? fileRoleSummary(detail.files) : null, [detail]);
+  const activeFilePurpose = activeFile ? filePurpose(activeFile) : "";
+  const hasSourceFiles = dataFiles.length > 0;
 
   function openEvidenceSource(path: string, nextJsonPath: string | null) {
     const matched = detail?.files.find((file) => file.path.endsWith(path) || file.path === path);
@@ -85,22 +98,23 @@ export function ReportWorkspace({
     <div className="report-workspace-page">
       <aside className="artifact-list-panel">
         <div className="section-heading">
-          <span>报告工作台</span>
+          <span>调研产物</span>
           <div className="section-actions">
             <button type="button" onClick={() => listArtifacts().then(setArtifacts)}>刷新</button>
             {onClose ? (
-              <button type="button" onClick={onClose}>返回</button>
+              <button type="button" onClick={onClose}>返回聊天</button>
             ) : (
-              <a href="/">返回</a>
+              <a href="/">返回聊天</a>
             )}
           </div>
         </div>
         <div className="artifact-list">
           {artifacts.map((artifact) => (
             <button key={artifact.id} type="button" className={artifact.id === activeId ? "active" : ""} onClick={() => setActiveId(artifact.id)}>
+              <span className="artifact-kind-pill">{artifactKindLabel(artifact)}</span>
               <strong>{artifactTitle(artifact)}</strong>
-              <span>{artifact.reportKind || artifact.type} · {formatArtifactTime(artifact)}</span>
-              <small>{artifactFolderLabel(artifact)}</small>
+              <span>{artifactKindDescription(artifact)}</span>
+              <small>{formatArtifactTime(artifact)} · {artifactFolderLabel(artifact)}</small>
             </button>
           ))}
         </div>
@@ -111,23 +125,34 @@ export function ReportWorkspace({
           <>
             <header className="artifact-header">
               <div>
-                <p>{detail.artifact.reportKind} · {artifactFolderLabel(detail.artifact)}</p>
+                <p>{artifactKindLabel(detail.artifact)} · {artifactFolderLabel(detail.artifact)}</p>
                 <h2>{artifactTitle(detail.artifact)}</h2>
                 <div className="artifact-meta-row">
                   <span>{roleCounts ? roleCountLabel(roleCounts) : "加载文件中"}</span>
-                  <span>证据 {detail.evidence.length}</span>
+                  <span>{evidenceStatusLabel(detail.evidence.length, hasSourceFiles)}</span>
                   <span>{formatArtifactTime(detail.artifact)}</span>
                 </div>
               </div>
               <div className="artifact-header-actions">
-                {onClose ? <button type="button" className="secondary-button" onClick={onClose}>返回工作台</button> : null}
+                {onClose ? <button type="button" className="secondary-button" onClick={onClose}>返回聊天</button> : null}
                 <a className="secondary-button" href={fileUrl(activeFile.path)} target="_blank" rel="noreferrer">原始文件</a>
               </div>
             </header>
+            <section className="artifact-summary-strip">
+              <div>
+                <strong>这是一组调研产物，不是三个孤立文件</strong>
+                <p>{artifactKindDescription(detail.artifact)}</p>
+              </div>
+              <div>
+                <strong>当前查看：{fileDisplayName(activeFile)}</strong>
+                <p>{activeFilePurpose}</p>
+              </div>
+            </section>
             <nav className="file-tabs">
               {detail.files.map((file) => (
                 <button key={file.id} type="button" className={file.id === activeFile.id ? "active" : ""} onClick={() => { setActiveFile(file); setJsonPath(null); }}>
-                  {roleLabel(file.role)}
+                  <span>{roleLabel(file.role)}</span>
+                  <small>{fileDisplayName(file)}</small>
                 </button>
               ))}
             </nav>
@@ -154,8 +179,8 @@ export function ReportWorkspace({
           <div className="section-heading"><span>源数据</span><span>{dataFiles.length}</span></div>
           {dataFiles.map((file) => (
             <button key={file.id} type="button" className={activeFile?.id === file.id ? "active" : ""} onClick={() => { setActiveFile(file); setJsonPath(null); }}>
-              <strong>{roleLabel(file.role)}</strong>
-              <span>{file.path.split("/").pop()}</span>
+              <strong>{fileDisplayName(file)}</strong>
+              <span>{filePurpose(file)}</span>
             </button>
           ))}
         </section>

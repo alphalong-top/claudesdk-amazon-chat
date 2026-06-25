@@ -3,6 +3,29 @@ import type { ArtifactFile, ArtifactSummary } from "../../api/reports";
 export type FileRoleCounts = Record<ArtifactFile["role"], number>;
 
 const ROLE_ORDER: ArtifactFile["role"][] = ["main", "dashboard", "data", "raw", "evidence", "attachment"];
+const ROOT_LABELS: Record<string, string> = {
+  reports: "通用报告",
+  "review-analysis-reports": "评论分析",
+  "category-reports": "品类选品",
+  "keyword-reports": "关键词调研",
+  "product-research-reports": "产品深度调研",
+};
+
+const KIND_LABELS: Record<string, string> = {
+  general: "通用报告",
+  "review-analysis": "评论分析",
+  "category-selection": "品类选品",
+  "keyword-research": "关键词调研",
+  "product-research": "产品深度调研",
+};
+
+const KIND_DESCRIPTIONS: Record<string, string> = {
+  general: "智能体生成的通用调研报告。",
+  "review-analysis": "围绕 ASIN 评论，整理痛点、退货原因、改进机会和客服回复方向。",
+  "category-selection": "从品类或类目出发，汇总市场规模、竞争烈度、进入壁垒和五维评分。",
+  "keyword-research": "基于 ASIN 扩展关键词，并按品牌、材质、场景、属性等维度分类。",
+  "product-research": "围绕关键词做选品机会、竞品 VOC、进入壁垒、评分和最终决策。",
+};
 
 function cleanGeneratedTitle(value: string): string {
   return value
@@ -13,8 +36,17 @@ function cleanGeneratedTitle(value: string): string {
     .trim();
 }
 
+function titleFromKnownPattern(value: string): string | null {
+  const match = value.match(/^(?:product[_-]research|category[_-]selection|keyword[_-]research|review[_-]analysis|amazon[_-]analyse)[_-](.+?)[_-]([A-Z]{2})(?:[_-]\d{8}(?:[_-]\d{6})?)?$/i);
+  if (!match) return null;
+  return `${match[1].replace(/[_-]+/g, " ")} · ${match[2].toUpperCase()}`;
+}
+
 export function artifactTitle(artifact: ArtifactSummary): string {
-  const cleaned = cleanGeneratedTitle(artifact.title || artifact.mainPath.split("/").pop() || "未命名报告");
+  const raw = artifact.title || artifact.mainPath.split("/").pop() || "未命名报告";
+  const patterned = titleFromKnownPattern(raw);
+  if (patterned) return patterned;
+  const cleaned = cleanGeneratedTitle(raw);
   return cleaned || "未命名报告";
 }
 
@@ -22,7 +54,16 @@ export function artifactFolderLabel(artifact: ArtifactSummary): string {
   const parts = artifact.mainPath.split("/").filter(Boolean);
   const root = artifact.rootDir || parts[0] || "reports";
   const folder = parts.length > 2 ? parts[1] : artifact.metadata.folder;
-  return typeof folder === "string" && folder && folder !== root ? `${root} / ${folder.split("/").pop()}` : root;
+  const rootLabel = ROOT_LABELS[root] || root;
+  return typeof folder === "string" && folder && folder !== root ? `${rootLabel} / ${folder.split("/").pop()}` : rootLabel;
+}
+
+export function artifactKindLabel(artifact: ArtifactSummary): string {
+  return KIND_LABELS[artifact.reportKind || ""] || ROOT_LABELS[artifact.rootDir] || artifact.reportKind || artifact.type;
+}
+
+export function artifactKindDescription(artifact: ArtifactSummary): string {
+  return KIND_DESCRIPTIONS[artifact.reportKind || ""] || "报告、看板、源数据和证据链会按同一次调研产物组织在一起。";
 }
 
 export function formatArtifactTime(artifact: ArtifactSummary): string {
@@ -49,4 +90,34 @@ export function roleCountLabel(counts: FileRoleCounts): string {
     counts.evidence ? `证据 ${counts.evidence}` : "",
   ].filter(Boolean);
   return parts.join(" · ") || "无可读文件";
+}
+
+export function fileDisplayName(file: ArtifactFile): string {
+  const name = file.path.split("/").pop() || file.path;
+  if (file.role === "main") return "主报告";
+  if (file.role === "dashboard") return "交互看板";
+  if (file.role === "evidence") return "证据链索引";
+  if (file.role === "raw") return `原始数据 · ${name}`;
+  if (file.role === "data") {
+    if (name === "data.json") return "结构化源数据";
+    if (name === "scores.json") return "评分明细";
+    if (name === "top_products.json") return "Top 产品数据";
+    return `数据文件 · ${name}`;
+  }
+  return name;
+}
+
+export function filePurpose(file: ArtifactFile): string {
+  if (file.role === "main") return "给人阅读的最终报告，包含结论、分析过程和建议。";
+  if (file.role === "dashboard") return "HTML 看板或可视化产物，适合快速浏览结构化结果。";
+  if (file.role === "evidence") return "把报告里的结论映射到数据源、脚本统计或 AI 判断。";
+  if (file.role === "raw") return "工作流采集或中间处理产生的原始数据。";
+  if (file.role === "data") return "报告生成时使用的结构化数据、评分或 CSV 明细。";
+  return "本次调研生成的附属文件。";
+}
+
+export function evidenceStatusLabel(evidenceCount: number, hasSourceFiles: boolean): string {
+  if (evidenceCount > 0) return `已接入 ${evidenceCount} 条源证据`;
+  if (hasSourceFiles) return "旧报告或未生成 evidence.json";
+  return "暂无源数据文件";
 }

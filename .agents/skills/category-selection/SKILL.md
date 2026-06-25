@@ -238,6 +238,7 @@ category-reports/
 └── {Category}_{Site}_{YYYYMMDD}/
     ├── report.md                      # Markdown 分析报告
     ├── data.json                      # 完整解码数据 (中文键)
+    ├── evidence.json                  # 证据链索引：数据源 / 脚本统计 / AI 判断
     ├── top_products.json              # Top N 产品列表
     ├── scores.json                    # 五维评分结果
     ├── execution.log                  # 执行日志
@@ -252,6 +253,14 @@ category-reports/
     │   └── scores.csv                 # 评分详情
     └── *_raw.txt                      # 原始 SSE 响应
 ```
+
+**报告口径要求**:
+- `report.md` 必须包含 `## 证据与口径` 段落。
+- 表格中的关键结论必须区分 `数据源`、`脚本统计`、`AI 判断`。
+- `数据源`：Sorftime MCP 原始字段，如 Top100 产品、ASIN、价格、月销量、月销额、评论数。
+- `脚本统计`：workflow.py 计算指标，如 HHI、CR3、平均价格、低评论产品占比、五维总分。
+- `AI 判断`：评级、选品建议、进入壁垒解释、风险解释。
+- `evidence.json` 用于前端报告工作台点击跳转源数据，不能省略。
 
 ---
 

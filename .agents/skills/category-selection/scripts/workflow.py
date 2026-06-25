@@ -33,6 +33,7 @@ import codecs
 from datetime import datetime
 from collections import Counter
 from urllib.parse import parse_qs, urlparse
+from evidence_manifest import write_evidence_manifest
 
 try:
     import tomllib
@@ -567,19 +568,31 @@ def generate_markdown_report(data, scores, total_score, category_name, site):
 
 ---
 
+## 证据与口径
+
+本报告在页面工作台中会读取 `evidence.json`，可点击证据链跳转到源数据文件。
+
+| 标注 | 含义 | 本报告中的例子 |
+|------|------|----------------|
+| 数据源 | Sorftime MCP 返回的原始字段或产品列表 | Top100 产品、类目月销额、ASIN、价格、月销量、评论数 |
+| 脚本统计 | workflow.py 基于源数据计算出的指标 | HHI、CR3、平均价格、低评论产品占比、五维总分 |
+| AI 判断 | 智能体或规则模型基于数据做出的判断 | 进入壁垒、评级、选品建议、风险解释 |
+
+---
+
 ## 一、执行摘要
 
-| 评估维度 | 得分 | 满分 |
-|---------|------|------|
-| **市场规模** | {scores.get('市场规模', 0)}/20 | 20 |
-| **增长潜力** | {scores.get('增长潜力', 0)}/25 | 25 |
-| **竞争烈度** | {scores.get('竞争烈度', 0)}/20 | 20 |
-| **进入壁垒** | {scores.get('进入壁垒', 0)}/20 | 20 |
-| **利润空间** | {scores.get('利润空间', 0)}/15 | 15 |
-| **总分** | **{total_score}/100** | 100 |
+| 评估维度 | 得分 | 满分 | 口径 |
+|---------|------|------|------|
+| **市场规模** | {scores.get('市场规模', 0)}/20 | 20 | 脚本统计 |
+| **增长潜力** | {scores.get('增长潜力', 0)}/25 | 25 | 脚本统计 |
+| **竞争烈度** | {scores.get('竞争烈度', 0)}/20 | 20 | 脚本统计 |
+| **进入壁垒** | {scores.get('进入壁垒', 0)}/20 | 20 | AI 判断 |
+| **利润空间** | {scores.get('利润空间', 0)}/15 | 15 | 脚本统计 |
+| **总分** | **{total_score}/100** | 100 | 脚本统计 |
 
-**评级**: {rating}
-**选品建议**: {recommendation}
+**评级**: {rating}（AI 判断）
+**选品建议**: {recommendation}（AI 判断）
 
 ---
 
@@ -591,14 +604,14 @@ def generate_markdown_report(data, scores, total_score, category_name, site):
 
 ### 2.2 关键指标
 
-| 指标 | 数值 |
-|------|------|
-| 类目月销量 | {monthly_sales:,} |
-| 类目月销额 | ${monthly_revenue:,.2f} |
-| 分析产品数量 | {len(products)} |
-| 平均价格 | ${avg_price:.2f} |
-| 平均评论数 | {avg_reviews:.0f} |
-| 平均星级 | {avg_rating:.2f} |
+| 指标 | 数值 | 口径 |
+|------|------|------|
+| 类目月销量 | {monthly_sales:,} | 脚本统计 |
+| 类目月销额 | ${monthly_revenue:,.2f} | 数据源 |
+| 分析产品数量 | {len(products)} | 数据源 |
+| 平均价格 | ${avg_price:.2f} | 脚本统计 |
+| 平均评论数 | {avg_reviews:.0f} | 脚本统计 |
+| 平均星级 | {avg_rating:.2f} | 脚本统计 |
 
 ### 2.3 市场集中度
 - **HHI 指数**: {hhi} ({'低集中度' if hhi < 1500 else '中等集中度' if hhi < 2500 else '高集中度'})
@@ -1019,6 +1032,9 @@ class CategoryAnalysisWorkflow:
         with open(top_n_file, 'w', encoding='utf-8') as f:
             json.dump(top_n, f, ensure_ascii=False, indent=2)
         self.log(f"✓ Top{self.limit} 产品已保存: {top_n_file}")
+
+        if write_evidence_manifest(self.output_dir, self.data, scores, total_score):
+            self.log(f"✓ 证据链已保存: {os.path.join(self.output_dir, 'evidence.json')}")
 
         return True
 

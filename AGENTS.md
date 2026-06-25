@@ -22,7 +22,7 @@ Supported sites: `US`, `GB`, `DE`, `FR`, `IN`, `CA`, `JP`, `ES`, `IT`, `MX`, `AE
 
 ## Data Source
 
-Sorftime MCP is the market data source. Do not invent market data when the API is unavailable. Use `.mcp.json`, `.codex/config.toml`, or `TIKHUB_TOKEN` configuration.
+Sorftime MCP is the market data source. Do not invent market data when the MCP endpoint is unavailable. Use `SORFTIME_MCP_KEY` together with generated `.mcp.json` or `.codex/config.toml`.
 
 ## Reports
 
@@ -35,6 +35,7 @@ Write reports under:
 - `product-research-reports/`
 
 When the web UI cannot show a generated report, copy or link the final report into `reports/` or `review-analysis-reports/`.
+Do not duplicate normal product-research output into `reports/`; its canonical directory is `product-research-reports/`.
 
 ## Secrets
 

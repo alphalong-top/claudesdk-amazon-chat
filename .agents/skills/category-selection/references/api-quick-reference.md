@@ -1,13 +1,13 @@
-# Sorftime MCP API 快速参考
+# Sorftime MCP 快速参考
 
 ## 品类选品分析常用接口
 
 ### 1. category_name_search - 搜索类目
 
 ```bash
-curl -s -X POST "https://mcp.sorftime.com?key={API_KEY}" \
+curl -s -X POST "https://mcp.sorftime.com?key={MCP_KEY}" \
   -H "Content-Type: application/json" \
-  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"category_name_search","arguments":{"amzSite":"US","searchName":"Sofas"}}}'
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"category_name_search","arguments":{"amzSite":"US","categoryName":"Sofas"}}}'
 ```
 
 **返回关键数据**: `NodeId` (用于后续调用)
@@ -17,7 +17,7 @@ curl -s -X POST "https://mcp.sorftime.com?key={API_KEY}" \
 ### 2. category_report - 类目报告 (核心)
 
 ```bash
-curl -s -X POST "https://mcp.sorftime.com?key={API_KEY}" \
+curl -s -X POST "https://mcp.sorftime.com?key={MCP_KEY}" \
   -H "Content-Type: application/json" \
   -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"category_report","arguments":{"amzSite":"US","nodeId":"3733551"}}}'
 ```
@@ -41,7 +41,7 @@ curl -s -X POST "https://mcp.sorftime.com?key={API_KEY}" \
 ### 3. product_detail - 产品详情
 
 ```bash
-curl -s -X POST "https://mcp.sorftime.com?key={API_KEY}" \
+curl -s -X POST "https://mcp.sorftime.com?key={MCP_KEY}" \
   -H "Content-Type: application/json" \
   -d '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"product_detail","arguments":{"amzSite":"US","asin":"B0DDTCQGTR"}}}'
 ```
@@ -53,7 +53,7 @@ curl -s -X POST "https://mcp.sorftime.com?key={API_KEY}" \
 ### 4. category_keywords - 类目关键词
 
 ```bash
-curl -s -X POST "https://mcp.sorftime.com?key={API_KEY}" \
+curl -s -X POST "https://mcp.sorftime.com?key={MCP_KEY}" \
   -H "Content-Type: application/json" \
   -d '{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"category_keywords","arguments":{"amzSite":"US","nodeId":"3733551","page":1}}}'
 ```

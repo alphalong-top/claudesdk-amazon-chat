@@ -6,7 +6,7 @@
 
 - **LLM 驱动**：分析、洞察、决策全部由 LLM 完成
 - **交互式执行**：逐步推进，用户可中途干预
-- **轻量脚本**：仅用于 API 调用和 Dashboard 渲染
+- **轻量脚本**：仅用于 Sorftime MCP 调用和 Dashboard 渲染
 - **简化数据**：不用复杂的 unified payload 结构
 
 ## 使用方法
@@ -59,14 +59,14 @@ review-analysis (评论深度分析)
 
 ```
 scripts/
-├── api_client.py          # Sorftime API 调用 + SSE 解析
+├── api_client.py          # Sorftime MCP 调用 + SSE 解析
 └── render_dashboard.py    # Dashboard 可视化渲染
 ```
 
 **设计原则**：
 - 脚本不做分析判断（由 LLM 完成）
 - 脚本不做复杂计算（让 LLM 从数据中发现）
-- 脚本仅做数据搬运（API → 结构化数据）
+- 脚本仅做数据搬运（MCP → 结构化数据）
 
 ## 版本历史
 

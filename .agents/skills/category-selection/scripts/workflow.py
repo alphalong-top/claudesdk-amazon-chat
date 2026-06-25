@@ -1,11 +1,16 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-品类选品分析主工作流脚本 v4.0
+品类选品分析主工作流脚本 v4.1
 一键执行完整的品类分析流程
 
+主要改进 (v4.1):
+1. ✅ 支持 SORFTIME_MCP_KEY、.mcp.json、.codex/config.toml
+2. ✅ HTTP 调用带 Accept: application/json, text/event-stream
+3. ✅ category_name_search 使用当前 Sorftime 参数 categoryName
+
 主要改进 (v4.0):
-1. ✅ 从 .mcp.json 自动读取 API Key（无需设置环境变量）
+1. ✅ 从 .mcp.json 自动读取 MCP Key（无需设置环境变量）
 2. ✅ 修复 JSON 字符串值中未转义的控制字符（\n, \r, \t）
 3. ✅ 改进类目搜索策略（支持模糊匹配和关键词变体）
 4. ✅ 增强错误处理和调试信息
@@ -27,9 +32,15 @@ import re
 import codecs
 from datetime import datetime
 from collections import Counter
+from urllib.parse import parse_qs, urlparse
+
+try:
+    import tomllib
+except ModuleNotFoundError:
+    tomllib = None
 
 # ============================================================================
-# API 配置 - 多源支持
+# MCP 配置 - 多源支持
 # ============================================================================
 
 def get_project_root_early():
@@ -43,15 +54,82 @@ def get_project_root_early():
         path = os.path.dirname(path)
     return os.getcwd()
 
-def get_api_key():
+def normalize_mcp_key(value):
+    """Return a bare Sorftime key from either a raw key or full MCP URL."""
+    if not value:
+        return ''
+
+    value = value.strip().strip('"').strip("'")
+    if not value:
+        return ''
+
+    if 'key=' in value:
+        parsed = urlparse(value)
+        if parsed.query:
+            key = parse_qs(parsed.query).get('key', [''])[0]
+            if key:
+                return key.strip()
+
+        return value.split('key=', 1)[-1].split('&', 1)[0].strip()
+
+    return value
+
+
+def extract_sorftime_url_from_json_config(config):
+    """Support both project mcpServers shape and official servers shape."""
+    for section_name in ('mcpServers', 'servers'):
+        servers = config.get(section_name, {})
+        if not isinstance(servers, dict):
+            continue
+
+        for server_name, server_config in servers.items():
+            if not isinstance(server_config, dict):
+                continue
+
+            url = server_config.get('url', '')
+            if not isinstance(url, str):
+                continue
+
+            name_matches = 'sorftime' in str(server_name).lower()
+            url_matches = 'mcp.sorftime.com' in url.lower()
+            if name_matches or url_matches:
+                return url
+
+    return ''
+
+
+def extract_sorftime_url_from_toml(data):
+    """Find a Sorftime MCP URL in Codex config.toml data."""
+    if not isinstance(data, dict):
+        return ''
+
+    mcp_servers = data.get('mcp_servers', {})
+    if isinstance(mcp_servers, dict):
+        for server_name, server_config in mcp_servers.items():
+            if not isinstance(server_config, dict):
+                continue
+
+            url = server_config.get('url', '')
+            if not isinstance(url, str):
+                continue
+
+            name_matches = 'sorftime' in str(server_name).lower()
+            url_matches = 'mcp.sorftime.com' in url.lower()
+            if name_matches or url_matches:
+                return url
+
+    return ''
+
+
+def get_mcp_key():
     """
-    获取 Sorftime API Key
-    优先级: 环境变量 > .mcp.json 配置文件
+    获取 Sorftime MCP Key
+    优先级: 环境变量 > .mcp.json 配置文件 > .codex/config.toml
     """
-    # 1. 尝试环境变量
-    api_key = os.environ.get('SORFTIME_API_KEY', '')
-    if api_key:
-        return api_key
+    # 1. 运行时 MCP 环境变量优先，避免陈旧生成配置覆盖新 key。
+    mcp_key = normalize_mcp_key(os.environ.get('SORFTIME_MCP_KEY', ''))
+    if mcp_key:
+        return mcp_key
 
     # 2. 尝试从 .mcp.json 读取
     project_root = get_project_root_early()
@@ -63,21 +141,43 @@ def get_api_key():
                 content = f.read()
             config = json.loads(content)
 
-            # 从 URL 中提取 API key: https://mcp.sorftime.com?key=XXX
-            sorftime_url = config.get('mcpServers', {}).get('sorftime', {}).get('url', '')
-            if 'key=' in sorftime_url:
-                api_key = sorftime_url.split('key=')[-1]
-                if api_key:
-                    print(f"  ✓ 从 .mcp.json 读取 API Key")
-                    return api_key
+            # 从 MCP URL 中提取 key: https://mcp.sorftime.com?key=XXX
+            sorftime_url = extract_sorftime_url_from_json_config(config)
+            mcp_key = normalize_mcp_key(sorftime_url)
+            if mcp_key:
+                print(f"  ✓ 从 .mcp.json 读取 MCP Key")
+                return mcp_key
         except Exception as e:
             print(f"  ⚠ 读取 .mcp.json 失败: {e}")
+
+    # 3. 尝试从 Codex MCP 配置读取
+    codex_config_path = os.path.join(project_root, '.codex', 'config.toml')
+    if os.path.exists(codex_config_path):
+        try:
+            with open(codex_config_path, 'rb') as f:
+                content = f.read()
+
+            sorftime_url = ''
+            if tomllib:
+                sorftime_url = extract_sorftime_url_from_toml(tomllib.loads(content.decode('utf-8')))
+
+            if not sorftime_url:
+                text = content.decode('utf-8', errors='ignore')
+                match = re.search(r'url\s*=\s*["\']([^"\']*mcp\.sorftime\.com[^"\']*)["\']', text)
+                sorftime_url = match.group(1) if match else ''
+
+            mcp_key = normalize_mcp_key(sorftime_url)
+            if mcp_key:
+                print(f"  ✓ 从 .codex/config.toml 读取 MCP Key")
+                return mcp_key
+        except Exception as e:
+            print(f"  ⚠ 读取 .codex/config.toml 失败: {e}")
 
     return ''
 
 
-API_KEY = get_api_key()
-API_URL = f'https://mcp.sorftime.com?key={API_KEY}'
+MCP_KEY = get_mcp_key()
+MCP_URL = f'https://mcp.sorftime.com?key={MCP_KEY}'
 
 # 项目路径
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -150,7 +250,7 @@ def escape_control_chars_in_json_strings(json_str):
     """
     转义 JSON 字符串值中的控制字符
 
-    问题: API 返回的 JSON 字符串值中包含原始的换行符、制表符等控制字符
+    问题: MCP 返回的 JSON 字符串值中包含原始的换行符、制表符等控制字符
     解决: 在保持 JSON 结构不变的情况下，只转义字符串值内的控制字符
 
     Args:
@@ -585,7 +685,7 @@ def generate_markdown_report(data, scores, total_score, category_name, site):
 # ============================================================================
 
 class CategoryAnalysisWorkflow:
-    """品类选品分析工作流 v4.0"""
+    """品类选品分析工作流 v4.1"""
 
     def __init__(self, category: str, site: str = 'US', limit: int = 20, node_id: str = None):
         self.category = category
@@ -604,24 +704,33 @@ class CategoryAnalysisWorkflow:
         self.execution_log.append(log_entry)
         print(f"  {message}")
 
-    def check_api_key(self):
-        """检查 API Key 是否可用"""
-        if not API_KEY:
-            self.log("❌ API Key 未设置", "ERROR")
-            self.log("请设置 SORFTIME_API_KEY 环境变量，或在 .mcp.json 中配置", "ERROR")
+    def check_mcp_key(self):
+        """检查 Sorftime MCP Key 是否可用"""
+        if not MCP_KEY:
+            self.log("❌ Sorftime MCP Key 未设置", "ERROR")
+            self.log("请设置 SORFTIME_MCP_KEY，或在 .mcp.json/.codex/config.toml 中配置", "ERROR")
             return False
-        self.log(f"✓ API Key 已配置 (长度: {len(API_KEY)})")
+        self.log(f"✓ Sorftime MCP Key 已配置 (长度: {len(MCP_KEY)})")
         return True
 
     def _curl_request(self, tool_name: str, arguments: dict) -> dict:
-        """执行 curl 请求，返回解析后的结果"""
+        """执行 MCP HTTP 请求，返回解析后的结果"""
         self.request_id += 1
-        args_str = json.dumps(arguments, ensure_ascii=False)
+        payload = {
+            "jsonrpc": "2.0",
+            "id": self.request_id,
+            "method": "tools/call",
+            "params": {
+                "name": tool_name,
+                "arguments": arguments,
+            },
+        }
 
         cmd = [
-            'curl', '-s', '-X', 'POST', API_URL,
+            'curl', '-s', '-X', 'POST', MCP_URL,
             '-H', 'Content-Type: application/json',
-            '-d', f'{{"jsonrpc":"2.0","id":{self.request_id},"method":"tools/call","params":{{"name":"{tool_name}","arguments":{args_str}}}}}'
+            '-H', 'Accept: application/json, text/event-stream',
+            '-d', json.dumps(payload, ensure_ascii=False),
         ]
 
         try:
@@ -659,13 +768,13 @@ class CategoryAnalysisWorkflow:
         if 'error' in response.lower() or 'isError' in response or 'Authentication required' in response:
             result['has_error'] = True
             if 'Authentication required' in response:
-                result['error'] = 'Authentication failed - Invalid API Key'
+                result['error'] = 'Authentication failed - invalid Sorftime MCP Key'
 
         return result
 
     def _parse_business_data(self, text_content: str) -> dict:
         """
-        从 API 返回的文本内容中解析业务数据
+        从 MCP 工具返回的文本内容中解析业务数据
 
         处理多种可能的格式:
         1. 纯 JSON 格式
@@ -759,13 +868,13 @@ class CategoryAnalysisWorkflow:
 
         result = self._curl_request('category_name_search', {
             'amzSite': self.site,
-            'searchName': self.category
+            'categoryName': self.category
         })
 
         text = result.get('text', '')
 
         if 'Authentication required' in text or 'Authentication failed' in str(result.get('error', '')):
-            self.log("认证失败，请检查 API Key", "ERROR")
+            self.log("认证失败，请检查 Sorftime MCP Key", "ERROR")
             return False
 
         # 尝试多种搜索策略
@@ -784,7 +893,7 @@ class CategoryAnalysisWorkflow:
                 self.log(f"尝试搜索变体: '{variant}'")
                 result = self._curl_request('category_name_search', {
                     'amzSite': self.site,
-                    'searchName': variant
+                    'categoryName': variant
                 })
                 text = result.get('text', '')
                 if text and '未查询到对应类目' not in text:
@@ -805,7 +914,7 @@ class CategoryAnalysisWorkflow:
 
         # 检查是否返回了多个类目
         if '"Name"' in text and '"NodeId"' in text:
-            self.log("API 返回了多个类目，请选择更具体的类目名称", "WARN")
+            self.log("MCP 工具返回了多个类目，请选择更具体的类目名称", "WARN")
             # 尝试提取第一个类目
             matches = re.findall(r'"Name":"([^"]+)","NodeId":"(\d+)"', text)
             if matches:
@@ -835,7 +944,7 @@ class CategoryAnalysisWorkflow:
         text = response.get('text', '')
 
         if 'Authentication required' in text:
-            self.log("认证失败，请检查 API Key", "ERROR")
+            self.log("认证失败，请检查 Sorftime MCP Key", "ERROR")
             return False
 
         if '没有相关数据' in text or not text:
@@ -919,8 +1028,8 @@ class CategoryAnalysisWorkflow:
         print(f"品类选品分析: {self.category} ({self.site})")
         print("="*70)
 
-        # 检查 API Key
-        if not self.check_api_key():
+        # 检查 Sorftime MCP Key
+        if not self.check_mcp_key():
             return False
 
         # 创建输出目录

@@ -11,7 +11,7 @@ Express Server (port 3005)
     <-> Agent backend selector
 Codex backend (default) / Claude Agent SDK backend (compatibility)
     <-> .agents/skills + Python scripts
-    <-> Sorftime MCP API
+    <-> Sorftime MCP endpoint
 ```
 
 ## 核心功能
@@ -43,11 +43,12 @@ Codex backend (default) / Claude Agent SDK backend (compatibility)
 AGENT_PROVIDER=codex
 OPENAI_API_KEY=your-openai-api-key
 CODEX_MODEL=gpt-5.4
-TIKHUB_TOKEN=your-sorftime-mcp-key
+OPENAI_BASE_URL=https://api.openai.com/v1
+SORFTIME_MCP_KEY=your-sorftime-mcp-key
 PORT=3005
 ```
 
-`TIKHUB_TOKEN` 是 Sorftime MCP key。启动脚本会用它生成：
+`SORFTIME_MCP_KEY` 是 Sorftime MCP key。启动脚本会用它生成：
 
 - `.mcp.json`：给现有 Python 脚本读取。
 - `.codex/config.toml`：给 Codex MCP 配置读取。
@@ -59,7 +60,7 @@ AGENT_PROVIDER=claude
 ANTHROPIC_API_KEY=your-anthropic-or-compatible-key
 ANTHROPIC_BASE_URL=https://api.deepseek.com/anthropic
 MODEL=deepseek-v4-flash
-TIKHUB_TOKEN=your-sorftime-mcp-key
+SORFTIME_MCP_KEY=your-sorftime-mcp-key
 PORT=3005
 ```
 
@@ -71,7 +72,7 @@ PORT=3005
 2. 注册或登录。
 3. 激活或购买 MCP 服务。
 4. 复制 MCP URL 或 key。URL 形如 `https://mcp.sorftime.com?key=...`。
-5. 将 `key=` 后面的值填入 `.env` 的 `TIKHUB_TOKEN`。
+5. 将 `key=` 后面的值填入 `.env` 的 `SORFTIME_MCP_KEY`。
 
 ## 快速开始
 
@@ -93,7 +94,7 @@ npm start
 curl -sS http://127.0.0.1:3005/api/health
 ```
 
-返回里的 `env.provider` 应为 `codex`，`hasProviderKey` 和 `hasSorftimeToken` 应为 `true`。
+返回里的 `env.provider` 应为 `codex`，`hasProviderKey` 和 `hasSorftimeMcpKey` 应为 `true`。
 
 ## 项目结构
 

@@ -25,7 +25,7 @@
 - Modify `.gitignore`: ignore `.codex/config.toml` but allow `.codex/config.example.toml`.
 - Create `.codex/config.example.toml`: Sorftime MCP template.
 - Create `AGENTS.md`: Codex project instructions.
-- Modify `entrypoint.sh`: generate `.mcp.json` and `.codex/config.toml` from `TIKHUB_TOKEN`.
+- Modify `entrypoint.sh`: generate `.mcp.json` and `.codex/config.toml` from `SORFTIME_MCP_KEY`.
 - Modify `Dockerfile`: copy `.agents`, `.codex/config.example.toml`, and `AGENTS.md`.
 - Modify `.env.example`: default Codex env plus Claude compatibility env.
 - Modify `README.md`: default Codex usage and Claude fallback.
@@ -71,7 +71,7 @@ export interface AgentRuntimeHealth {
   provider: AgentProviderName;
   model: string;
   hasProviderKey: boolean;
-  hasSorftimeToken: boolean;
+  hasSorftimeMcpKey: boolean;
   hasMcpConfig: boolean;
 }
 ```
@@ -97,7 +97,7 @@ export const AMAZON_CHAT_SYSTEM_PROMPT = `你是 AmazonChat，一个专业的 AI
 - review-analysis：差评痛点分类、6维分析、改进建议和客服模板。触发：/review-analysis {ASIN} {site}
 
 工作原则：
-1. 所有数据通过 Sorftime MCP API 获取（可用 MCP 或 curl 调用）
+1. 所有数据通过 Sorftime MCP 获取（可用 MCP 或 curl 调用）
 2. Sorftime key 可从 .mcp.json 或 Codex MCP 配置读取
 3. 使用 Python 脚本处理数据和生成报告
 4. 报告输出到 reports/ 或 review-analysis-reports/ 目录
@@ -357,7 +357,7 @@ export function getAgentRuntimeHealth(): AgentRuntimeHealth {
     hasProviderKey: provider === "claude"
       ? !!process.env.ANTHROPIC_API_KEY
       : !!process.env.OPENAI_API_KEY,
-    hasSorftimeToken: !!process.env.TIKHUB_TOKEN,
+    hasSorftimeMcpKey: !!process.env.SORFTIME_MCP_KEY,
     hasMcpConfig: fs.existsSync(mcpPath),
   };
 }
@@ -795,7 +795,7 @@ Supported sites: US, GB, DE, FR, IN, CA, JP, ES, IT, MX, AE, AU, BR, SA.
 
 ## Data Source
 
-Sorftime MCP is the market data source. Do not invent market data when the API is unavailable. Use `.mcp.json`, `.codex/config.toml`, or `TIKHUB_TOKEN` configuration.
+Sorftime MCP is the market data source. Do not invent market data when the MCP endpoint is unavailable. Use `SORFTIME_MCP_KEY` together with generated `.mcp.json` or `.codex/config.toml`.
 
 ## Reports
 
@@ -839,7 +839,7 @@ tool_timeout_sec = 120
 Run:
 
 ```bash
-rg -n "sk-|key=|TIKHUB_TOKEN|OPENAI_API_KEY|ANTHROPIC_API_KEY" AGENTS.md .codex/config.example.toml .gitignore
+rg -n "sk-|key=|SORFTIME_MCP_KEY|OPENAI_API_KEY|ANTHROPIC_API_KEY" AGENTS.md .codex/config.example.toml .gitignore
 ```
 
 Expected: only placeholder/config variable names, no real key values.
@@ -864,12 +864,12 @@ git commit -m "feat: add codex project instructions"
 After `.mcp.json` generation, add:
 
 ```bash
-# Generate Codex project MCP config from TIKHUB_TOKEN for local runtime.
-if [ -n "$TIKHUB_TOKEN" ]; then
+# Generate Codex project MCP config from SORFTIME_MCP_KEY for local runtime.
+if [ -n "$SORFTIME_MCP_KEY" ]; then
   mkdir -p .codex
   cat > .codex/config.toml << CODEXEOF
 [mcp_servers.sorftime]
-url = "https://mcp.sorftime.com?key=${TIKHUB_TOKEN}"
+url = "https://mcp.sorftime.com?key=${SORFTIME_MCP_KEY}"
 startup_timeout_sec = 20
 tool_timeout_sec = 120
 CODEXEOF
@@ -943,7 +943,7 @@ OPENAI_API_KEY=your-openai-api-key
 CODEX_MODEL=gpt-5.4
 
 # Sorftime MCP
-TIKHUB_TOKEN=your-sorftime-mcp-key
+SORFTIME_MCP_KEY=your-sorftime-mcp-key
 
 # Server
 PORT=3005
@@ -963,7 +963,7 @@ Express Server
     ↕ Agent backend selector
 Codex Agent Backend (default) / Claude Agent SDK Backend (compatibility)
     ↕ Amazon Skills
-Sorftime MCP API
+Sorftime MCP
 ```
 
 - [ ] **Step 3: Update README setup**
@@ -974,7 +974,7 @@ Document:
 AGENT_PROVIDER=codex
 OPENAI_API_KEY=your-openai-api-key
 CODEX_MODEL=gpt-5.4
-TIKHUB_TOKEN=your-sorftime-mcp-key
+SORFTIME_MCP_KEY=your-sorftime-mcp-key
 ```
 
 Then add Claude fallback:
@@ -1060,7 +1060,7 @@ Expected: branch is `codex-default-agent-dev`; only intentional tracked changes 
 Include these in final handoff:
 
 - Whether Codex SDK runtime was smoke-tested with a real `OPENAI_API_KEY`.
-- Whether Sorftime MCP was tested with a real `TIKHUB_TOKEN`.
+- Whether Sorftime MCP was tested with a real `SORFTIME_MCP_KEY`.
 - Whether Claude compatibility was smoke-tested.
 
 - [ ] **Step 6: Commit any final fixes**

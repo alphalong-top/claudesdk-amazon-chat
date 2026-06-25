@@ -24,7 +24,7 @@ export interface AgentRuntimeHealth {
   provider: AgentProviderName;
   model: string;
   hasProviderKey: boolean;
-  hasSorftimeToken: boolean;
+  hasSorftimeMcpKey: boolean;
   hasMcpConfig: boolean;
   hasCodexConfig: boolean;
 }

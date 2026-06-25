@@ -61,6 +61,21 @@ def save_json(data, filepath):
         return False
 
 
+def get_category_node_id(category):
+    """兼容 Sorftime 类目搜索返回的不同 nodeId 字段名。"""
+    return category.get('nodeId') or category.get('NodeId') or category.get('nodeid')
+
+
+def get_category_name(category):
+    """兼容 Sorftime 类目搜索返回的不同类目名称字段名。"""
+    return (
+        category.get('categoryName')
+        or category.get('CategoryName')
+        or category.get('Name')
+        or category.get('类目名称')
+    )
+
+
 def discover_blue_ocean_categories(client, site, keyword, max_categories=5):
     """
     【新增】蓝海市场发现 - 使用 search_categories_broadly
@@ -144,28 +159,31 @@ def find_potential_products(client, site, keyword, max_products=20):
 
     # 筛选条件：有潜力的新品
     filters = {
-        "monthlySales_min": 500,    # 月销量 > 500
+        "month_sales_volume_min": 500,  # 月销量 > 500
         "price_min": 10,            # 价格 > $10
         "price_max": 50,            # 价格 < $50
-        "rating_min": 4.0,          # 评分 > 4.0
-        "daysOnMarket_max": 180,    # 上架时间 < 6 个月
     }
 
     try:
         result, _ = client.get_potential_products(site, keyword, **filters)
 
-        if result and isinstance(result, dict):
-            products = result.get('products', []) or result.get('productList', [])
+        if result:
+            if isinstance(result, list):
+                products = result
+            elif isinstance(result, dict):
+                products = result.get('products', []) or result.get('productList', [])
 
-            if not products:
-                # 尝试不同的返回格式
-                products = result.get('list', [])
+                if not products:
+                    # 尝试不同的返回格式
+                    products = result.get('list', [])
+            else:
+                products = []
 
             print(f"  ✓ 发现 {len(products)} 个潜力产品")
 
             # 显示 Top 5
             for i, p in enumerate(products[:5], 1):
-                asin = p.get('ASIN', 'N/A')
+                asin = p.get('ASIN') or p.get('产品ASIN码', 'N/A')
                 brand = p.get('品牌', 'N/A')
                 sales = p.get('月销量', 'N/A')
                 price = p.get('价格', 'N/A')
@@ -202,7 +220,12 @@ def get_keyword_extends_data(client, site, keyword):
 
         if result:
             # 解析延伸词
-            extends = result.get('extends', []) or result.get('keywords', []) or result.get('list', [])
+            if isinstance(result, list):
+                extends = result
+            elif isinstance(result, dict):
+                extends = result.get('extends', []) or result.get('keywords', []) or result.get('list', [])
+            else:
+                extends = []
 
             if isinstance(extends, list) and len(extends) > 0:
                 print(f"  ✓ 获取 {len(extends)} 个延伸词")
@@ -211,14 +234,20 @@ def get_keyword_extends_data(client, site, keyword):
                 modifiers = []
                 for item in extends:
                     if isinstance(item, dict):
-                        word = item.get('keyword', item.get('word', ''))
-                        search_volume = item.get('searchVolume', item.get('monthly_search', 0))
+                        word = item.get('keyword') or item.get('word') or item.get('关键词', '')
+                        search_volume = (
+                            item.get('searchVolume')
+                            or item.get('monthly_search')
+                            or item.get('月搜索量')
+                            or item.get('周搜索量')
+                            or 0
+                        )
                     else:
                         word = str(item)
                         search_volume = 0
 
-                    # 过滤掉品类通用词
-                    if word and keyword.lower() not in word.lower():
+                    # 只过滤完全重复的原词，保留包含原词的长尾词。
+                    if word and word.lower() != keyword.lower():
                         modifiers.append({
                             'word': word,
                             'search_volume': search_volume
@@ -308,8 +337,8 @@ def collect_data(keyword, site='US', max_keywords=3, use_blue_ocean=False):
 
     # 使用找到的类目
     first_cat = category_result[0]
-    node_id = first_cat.get('nodeId') or first_cat.get('NodeId')
-    category_name = first_cat.get('categoryName') or first_cat.get('Name')
+    node_id = get_category_node_id(first_cat)
+    category_name = get_category_name(first_cat)
 
     result['category_name'] = category_name
     result['node_id'] = str(node_id)

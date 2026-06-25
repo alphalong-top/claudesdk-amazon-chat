@@ -1,8 +1,10 @@
 # Helium Tank AmazonChat 使用手册
 
-更新日期：2026-06-10
+更新日期：2026-06-24
 
 目标：让你在 AmazonChat 默认 Codex 后端下，围绕 Amazon US 的 `helium tank` 产品完成配置、竞品调研、评论分析、关键词调研、品类/选品分析。
+
+当前状态：这份文档仍适用，但已按当前部署更新。当前服务应使用 Codex 默认后端、OpenAI 兼容中转站、`SORFTIME_MCP_KEY`，并通过 `/api/health` 看到 `hasProviderKey=true`、`hasSorftimeMcpKey=true`、`hasMcpConfig=true`、`hasCodexConfig=true`。
 
 ## 1. 你需要先准备什么
 
@@ -17,12 +19,13 @@ AmazonChat 是聊天式 Agent，不是普通搜索框。它需要两类能力：
 
 ```env
 AGENT_PROVIDER=codex
-OPENAI_API_KEY=你的OpenAI_API_Key
-CODEX_MODEL=gpt-5.4
+OPENAI_API_KEY=你的OpenAI或中转站Key
+OPENAI_BASE_URL=https://你的中转站/v1
+CODEX_MODEL=gpt-5.5
 PORT=3005
 ```
 
-填在项目根目录 `.env`。如果服务器上的 Codex CLI 已经登录，也可以不填 `OPENAI_API_KEY`；但对这个 Web 服务来说，最明确的方式还是填 `OPENAI_API_KEY`。
+填在项目根目录 `.env`。如果不用中转站，可以删除 `OPENAI_BASE_URL` 或填官方地址 `https://api.openai.com/v1`。这个 Web 服务的健康检查按 `OPENAI_API_KEY` 判断 Codex 认证状态，所以建议明确填写 `OPENAI_API_KEY`，不要只依赖本机 Codex CLI 登录态。
 
 如果你要临时切回旧 Claude/DeepSeek 路径：
 
@@ -34,7 +37,7 @@ MODEL=deepseek-v4-flash
 PORT=3005
 ```
 
-### 1.2 Sorftime MCP key / TIKHUB_TOKEN
+### 1.2 Sorftime MCP key / SORFTIME_MCP_KEY
 
 获取步骤：
 
@@ -50,13 +53,15 @@ https://mcp.sorftime.com?key=你的key
 项目里填：
 
 ```env
-TIKHUB_TOKEN=你的Sorftime_MCP_key
+SORFTIME_MCP_KEY=你的Sorftime_MCP_key
 ```
 
 启动脚本会自动生成：
 
 - `.mcp.json`：现有 Python 脚本读取。
 - `.codex/config.toml`：Codex MCP 配置读取。
+
+当前配置统一使用 `SORFTIME_MCP_KEY`。
 
 手动 `.mcp.json` 也可以这样写：
 
@@ -74,26 +79,36 @@ TIKHUB_TOKEN=你的Sorftime_MCP_key
 
 ```bash
 systemctl restart amz-chat
-curl -sS http://127.0.0.1:3005/api/health
+curl --http1.1 -sS http://127.0.0.1:3005/api/health
 ```
 
 健康检查里应看到：
 
 - `env.provider` = `codex`
 - `env.hasProviderKey` = `true`
-- `env.hasSorftimeToken` 或 `env.hasMcpConfig` = `true`
+- `env.hasSorftimeMcpKey` = `true`
+- `env.hasMcpConfig` = `true`
+- `env.hasCodexConfig` = `true`
 
 ## 2. 你个人需要做什么
 
-最少只需要做这几件事：
+首次配置只需要做这几件事：
 
 1. 准备并填写 `OPENAI_API_KEY`。
-2. 准备并填写 `TIKHUB_TOKEN`。
-3. 重启服务。
-4. 用主 ASIN `B000RHMWBQ` 跑第一轮评论和竞品分析。
-5. 看报告后，再决定是否补更多 ASIN。
+2. 如果走中转站，填写 `OPENAI_BASE_URL`。
+3. 准备并填写 `SORFTIME_MCP_KEY`。
+4. 重启服务。
+5. 健康检查确认 Codex 和 Sorftime 都为 `true`。
 
-你不需要一开始就找很多竞争卖家或产品。先用下面这组 ASIN 跑通工具，确认 Sorftime 数据质量和报告是否有用。
+你现在已经填好 `.env` 并通过健康检查后，日常使用只需要：
+
+1. 打开网页。
+2. 如果不知道该搜什么，先用自然语言让智能体帮你定义英文搜索词、类目入口和排除词。
+3. 再让智能体用 `/product-research` 或 `/category-selection` 自动发现候选 ASIN。
+4. 从智能体推荐的候选里挑 3-5 个跑评论分析和竞品分析。
+5. 看报告后，再决定是否补更多 ASIN 或卖家样本。
+
+你不需要一开始就知道准确关键词、ASIN、竞争卖家或产品。下面这组 ASIN 是人工补充的起步样本；更完整的关键词和候选池应优先交给智能体通过 Sorftime 数据自动发现。
 
 ## 3. Helium tank 的特殊风险
 
@@ -104,21 +119,31 @@ curl -sS http://127.0.0.1:3005/api/health
 - SDS 或危险品资料
 - FBA Dangerous Goods Program 可行性
 - non-refillable / disposable / helium blend / pure helium 声明
-- 空罐、漏气、浮空时间短、实际气球数量不达标、运输破损、退货困难
+- 评论/VOC 中需要验证的潜在痛点：空罐、漏气、浮空时间短、实际气球数量不达标、运输破损、退货困难
 
 这个产品即使需求不错，也要先确认合规、供应链、仓储和物流。
 
 ## 4. 候选 ASIN
 
+Amazon 商品状态变化很快。下面是当前可用于启动调研的候选池，不是最终事实表。正式判断以 Amazon 实时页面和 Sorftime 跑出的报告为准。
+
 | 优先级 | ASIN | 线索 | 用途 |
 |---|---|---|---|
-| P0 | B000RHMWBQ | Balloon Time / Worthington 14.9 cu ft Jumbo Helium Tank | 主竞品，优先跑全套 |
-| P0 | B09ZW8HX7G | 14.9 cu ft helium tank | 主竞品，适合评论分析 |
-| P1 | B000TVFDO8 | Balloon Time Helium Tank Kit | 老款/变体参考 |
-| P1 | B00VVV6IE4 | Balloon Time 347141 / 14.9 cu ft kit | UPC 关联 ASIN |
-| P1 | B0DQ43WQ8M | Spozer 22L Helium Tank | 新品牌/新规格 |
-| P2 | B07CGLKSBT | Balloon Time Jumbo 12 Helium Tank Blend Kit | 补充样本 |
-| P2 | B00SVA1SP2 | Helium Tank Kit / 低评分线索 | 负面样本 |
+| P0 | B07DDN75CS | 头部产品，月均销量参考较高 | 优先跑评论/竞品分析，作为市场痛点基准 |
+| P0 | B0H2LND75D | 头部产品，月均销量参考较高 | 优先跑竞品分析，补头部样本 |
+| P0 | B09RBHFY9W | 头部产品，月均销量参考较高 | 优先跑评论分析，补头部 VOC |
+| P0 | B0C4F4YW8X | 头部产品，月均销量参考较高 | 价格/容量/套装表达对照 |
+| P0 | B0GVTRJQ62 | 头部产品，月均销量参考较高 | 头部竞品补充样本 |
+| P1 | B0GBZH1G8S | 你确认的同款主样本 | 当前目标/相似款分析对象，跑评论/竞品/关键词 |
+| P1 | B09ZW8HX7G | 大罐样本 | 大罐对照样本，适合看高容量定位和差评 |
+| P1 | B0GBZM6SPH | B0GBZH1G8S 的变体小瓶 | 同款变体对照，适合看容量/规格差异 |
+| P1 | B0H1LRPQK4 | 差不多同款 | 补充同款竞品样本 |
+| P1 | B0FN4N9BB4 | 小瓶样本 | 小瓶市场/低容量定位参考 |
+| P1 | B00VVV6IE4 | Balloon Time 14.9 cu ft helium tank | 品牌基准样本，适合做竞品分析 |
+| P2 | B000RHMWBQ | Balloon Time 旧线索 | 备用，先让 Sorftime 或 Amazon 页面确认是否仍可查 |
+| P2 | B000TVFDO8 | Balloon Time Helium Tank Kit 旧线索 | 老款/变体参考，查得到再用 |
+| P2 | B07CGLKSBT | Balloon Time Jumbo 12 旧线索 | 补充样本，查得到再用 |
+| P2 | B00SVA1SP2 | Helium Tank Kit 旧线索 | 低评分/负面样本，查得到再用 |
 
 你给的卖家：
 
@@ -126,7 +151,7 @@ curl -sS http://127.0.0.1:3005/api/health
 - `ADVXPCJFB2KD4`
 - `A33JNPEBDLIX4W`
 
-AmazonChat 不能直接输入 seller id 做全店分析。正确做法：
+AmazonChat 目前没有卖家级一键分析命令。正确做法是先把 seller id 转成可分析的 ASIN 列表：
 
 1. 打开卖家页。
 2. 找 helium tank 相关商品。
@@ -144,45 +169,133 @@ https://amz-chat.alphalong.top/
 
 等右上角显示“已连接”。
 
-### 第一步：验证主竞品
+### 第零步：不知道搜什么时，先让智能体定义入口
+
+如果你只有一个模糊想法，不知道英文关键词、类目名、搜索词或 ASIN，从这里开始。不要先跑报告，先让智能体把调研入口定清楚。
 
 ```text
-/review-analysis B000RHMWBQ US
-请重点统计：空罐/气不足、漏气、实际填充数量不达标、浮空时间短、包装运输损坏、退换货困难、使用说明不清。
+我想研究 Amazon US 上“给派对气球充氦气的家用氦气罐/一次性氦气罐”这个产品，但我不确定应该搜索什么英文关键词、类目或 ASIN。
+
+请先不要调用报告生成，也不要直接下最终结论。
+请帮我完成调研入口设计：
+1. 把这个产品转成 Amazon US 买家会使用的英文搜索词，分成核心词、长尾词、规格词、场景词、品牌/竞品词。
+2. 判断最可能对应的 Amazon 类目或类目搜索入口。
+3. 列出明显不相关、后续应该排除的词，比如打气泵、空钢瓶、工业气瓶、租赁服务等。
+4. 推荐最适合启动 Sorftime 调研的 3 个关键词，并说明推荐顺序。
+5. 给我下一步应该直接复制到网页里的命令。
+```
+
+这一步的目标是让智能体先把“搜什么”讲清楚。拿到它推荐的 3 个关键词后，再进入下面的 ASIN 自动发现。
+
+### 第一步：让智能体自动找候选 ASIN
+
+这是起步首要功能。你不需要先手动找齐竞品，先让智能体从 Sorftime 的类目、关键词、Top100 和潜力产品数据里筛一轮。
+
+```text
+/product-research "helium tank for balloons" US
+请先不要做最终选品结论。
+第一阶段只做竞品发现和 ASIN 筛选：
+1. 从 Sorftime 的类目、关键词、Top100、潜力产品数据里找 helium tank 相关 ASIN。
+2. 输出 20 个候选 ASIN。
+3. 按以下类型分组：
+   - 头部高销量产品
+   - 和 B0GBZH1G8S 接近的同款/相似款
+   - 大罐样本
+   - 小瓶样本
+   - 品牌基准样本
+   - 不相关或应排除样本
+4. 每个 ASIN 给出：标题、品牌、价格、月销量、评论数、评分、为什么值得分析。
+5. 最后推荐下一步最应该跑 /review-analysis 和 /amazon-analyse 的 5 个 ASIN。
+```
+
+如果你只想快速拿 Top 产品列表，也可以先跑：
+
+```text
+/category-selection "helium tank for balloons" US --limit 50
+请重点输出 Top 产品 ASIN、品牌、价格、月销量、评论数、评分，并标出最值得深入分析的 10 个 ASIN。
+```
+
+### 第二步：先看头部产品
+
+```text
+/review-analysis B07DDN75CS US
+请开放式归纳评论中的主要问题、退货原因、用户不满意点和高频正面反馈，不要预设痛点分类。
 ```
 
 ```text
-/amazon-analyse B000RHMWBQ US
+/amazon-analyse B07DDN75CS US
 请重点分析：容量/可填充气球数量、浮空时间、是否含气球和丝带、一次性/不可 refill、运输限制、差评痛点、Listing 信任表达。
 ```
 
-如果 Sorftime 查不到，换：
+继续补两个头部样本：
+
+```text
+/amazon-analyse B0H2LND75D US
+请和 B07DDN75CS 对比：容量表达、套装内容、价格带、评论痛点和 Listing 信任表达有哪些不同。
+```
+
+```text
+/review-analysis B09RBHFY9W US
+请开放式归纳评论痛点，并和 B07DDN75CS 的痛点做对照。
+```
+
+### 第三步：验证你的目标/相似款样本
+
+```text
+/review-analysis B0GBZH1G8S US
+请开放式归纳评论中的主要问题、退货原因、用户不满意点和高频正面反馈，不要预设痛点分类。
+```
+
+```text
+/amazon-analyse B0GBZH1G8S US
+请和头部样本 B07DDN75CS、B0H2LND75D、B09RBHFY9W 对比：容量表达、套装内容、价格带、评论痛点、Listing 信任表达和差异化空间。
+```
+
+### 第四步：补同款变体、大罐和小瓶样本
+
+```text
+/amazon-analyse B0GBZM6SPH US
+请和主样本 B0GBZH1G8S 对比：容量/规格、套装内容、价格带、评论痛点、适用场景是否不同。
+```
 
 ```text
 /review-analysis B09ZW8HX7G US
-```
-
-### 第二步：补一个新品牌样本
-
-```text
-/review-analysis B0DQ43WQ8M US
-请把差评按“容量虚标、纯度/浮力、喷嘴/阀门、包装运输、客服退货、说明书”分类。
+请开放式归纳大罐样本的主要差评原因，不要预设痛点分类。
 ```
 
 ```text
-/amazon-analyse B0DQ43WQ8M US
-请判断 22L/up to 100 balloons 这种定位是否可信，以及是否存在容量虚标和运输风险。
+/amazon-analyse B0FN4N9BB4 US
+请分析小瓶定位和主样本/大罐样本的差异：目标用户、价格带、容量表达、套装内容、差评痛点。
 ```
 
-### 第三步：关键词调研
+### 第五步：补品牌基准样本
 
 ```text
-/keyword-research B000RHMWBQ US
+/amazon-analyse B00VVV6IE4 US
+请把 Balloon Time 作为品牌基准，重点分析容量表达、套装内容、使用场景、信任背书、危险品/运输提示和差评痛点。
+```
+
+```text
+/amazon-analyse B0H1LRPQK4 US
+请和主样本 B0GBZH1G8S 对比，判断它是否属于直接竞品，以及差异点在哪里。
+```
+
+### 第六步：关键词调研
+
+```text
+/keyword-research B0GBZH1G8S US
 产品信息：disposable helium tank for balloons, 14.9 cu ft, party helium kit, includes balloons and ribbon, non-refillable.
 不做：electric balloon air pump, balloon arch kit only, empty cylinder, industrial gas cylinder, helium refill service.
 ```
 
-### 第四步：品类/选品判断
+如果你想让关键词更贴近头部流量，也可以补跑：
+
+```text
+/keyword-research B07DDN75CS US
+请输出和 B0GBZH1G8S 关键词结果相比，哪些词更像头部流量词，哪些词更像低转化或不相关词。
+```
+
+### 第七步：品类/选品判断
 
 ```text
 /category-selection "helium tank for balloons" US --limit 20
@@ -198,14 +311,15 @@ https://amz-chat.alphalong.top/
 /category-selection "Party Supplies Balloons" US --limit 20
 ```
 
-### 第五步：深度选品决策
+### 第八步：深度选品决策
 
 ```text
 /product-research "helium tank for balloons" US
 选品场景：判断是否值得做 Amazon US 家用派对一次性 helium tank。
 约束：重点关注危险品合规、ground shipping、FBA/FBM可行性、退货风险、容量虚标风险、供应链门槛、客诉高发点。
 价格带：优先研究 $30-80。
-竞品参考 ASIN：B000RHMWBQ, B09ZW8HX7G, B000TVFDO8, B00VVV6IE4, B0DQ43WQ8M。
+头部参考 ASIN：B07DDN75CS, B0H2LND75D, B09RBHFY9W, B0C4F4YW8X, B0GVTRJQ62。
+目标/相似款 ASIN：B0GBZH1G8S, B09ZW8HX7G, B0GBZM6SPH, B0H1LRPQK4, B0FN4N9BB4, B00VVV6IE4。
 参考卖家：A18CQWFB2G3OJL, ADVXPCJFB2KD4, A33JNPEBDLIX4W。
 ```
 
@@ -291,6 +405,17 @@ https://amz-chat.alphalong.top/
 
 ## 8. 资料来源
 
+- Amazon 候选 ASIN 页面：`https://www.amazon.com/dp/B07DDN75CS`
+- Amazon 候选 ASIN 页面：`https://www.amazon.com/dp/B0H2LND75D`
+- Amazon 候选 ASIN 页面：`https://www.amazon.com/dp/B09RBHFY9W`
+- Amazon 候选 ASIN 页面：`https://www.amazon.com/dp/B0C4F4YW8X`
+- Amazon 候选 ASIN 页面：`https://www.amazon.com/dp/B0GVTRJQ62`
+- Amazon 候选 ASIN 页面：`https://www.amazon.com/dp/B0GBZH1G8S`
+- Amazon 候选 ASIN 页面：`https://www.amazon.com/dp/B09ZW8HX7G`
+- Amazon 候选 ASIN 页面：`https://www.amazon.com/dp/B0GBZM6SPH`
+- Amazon 候选 ASIN 页面：`https://www.amazon.com/dp/B0H1LRPQK4`
+- Amazon 候选 ASIN 页面：`https://www.amazon.com/dp/B0FN4N9BB4`
+- Amazon 候选 ASIN 页面：`https://www.amazon.com/dp/B00VVV6IE4`
 - Sorftime MCP：`https://www.sorftime.com/en-US/mcp`
 - Sorftime Claude Desktop 配置：`https://www.sorftime.com/mcp/ClaudeDesktop`
 - Amazon ASIN 说明：`https://sell.amazon.com/blog/what-is-an-asin`

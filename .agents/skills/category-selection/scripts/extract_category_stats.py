@@ -16,7 +16,7 @@ def extract_statistics(file_path: str) -> Dict[str, str]:
     从 Sorftime 响应文件中提取类目统计数据
 
     Args:
-        file_path: Sorftime API 响应文件路径
+        file_path: Sorftime MCP 响应文件路径
 
     Returns:
         包含统计数据的字典

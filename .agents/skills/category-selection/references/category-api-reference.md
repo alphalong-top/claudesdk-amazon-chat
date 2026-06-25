@@ -11,9 +11,9 @@
 **用途**: 根据品类名称查找对应的类目nodeid
 
 ```bash
-curl -s -X POST "https://mcp.sorftime.com?key=YOUR_API_KEY" \
+curl -s -X POST "https://mcp.sorftime.com?key=YOUR_MCP_KEY" \
   -H "Content-Type: application/json" \
-  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"category_name_search","arguments":{"site":"US","searchName":"sofas"}}}'
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"category_name_search","arguments":{"amzSite":"US","categoryName":"sofas"}}}'
 ```
 
 **返回数据示例**:
@@ -49,13 +49,13 @@ Bean Bag Chairs | 2345678
 
 ```bash
 # 并发调用11个趋势接口
-curl -s -X POST "https://mcp.sorftime.com?key=YOUR_API_KEY" \
+curl -s -X POST "https://mcp.sorftime.com?key=YOUR_MCP_KEY" \
   -H "Content-Type: application/json" \
-  -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"category_trend","arguments":{"site":"US","nodeId":"3733551","trendIndex":"类目月销量趋势"}}}' &
+  -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"category_trend","arguments":{"amzSite":"US","nodeId":"3733551","trendIndex":"类目月销量趋势"}}}' &
 
-curl -s -X POST "https://mcp.sorftime.com?key=YOUR_API_KEY" \
+curl -s -X POST "https://mcp.sorftime.com?key=YOUR_MCP_KEY" \
   -H "Content-Type: application/json" \
-  -d '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"category_trend","arguments":{"site":"US","nodeId":"3733551","trendIndex":"品牌数量趋势"}}}' &
+  -d '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"category_trend","arguments":{"amzSite":"US","nodeId":"3733551","trendIndex":"品牌数量趋势"}}}' &
 
 # ... 继续其他9个接口
 ```
@@ -69,9 +69,9 @@ curl -s -X POST "https://mcp.sorftime.com?key=YOUR_API_KEY" \
 **用途**: 获取品类Top100产品列表
 
 ```bash
-curl -s -X POST "https://mcp.sorftime.com?key=YOUR_API_KEY" \
+curl -s -X POST "https://mcp.sorftime.com?key=YOUR_MCP_KEY" \
   -H "Content-Type: application/json" \
-  -d '{"jsonrpc":"2.0","id":12,"method":"tools/call","params":{"name":"category_report","arguments":{"site":"US","nodeId":"3733551"}}}'
+  -d '{"jsonrpc":"2.0","id":12,"method":"tools/call","params":{"name":"category_report","arguments":{"amzSite":"US","nodeId":"3733551"}}}'
 ```
 
 **返回数据字段**:
@@ -95,9 +95,9 @@ curl -s -X POST "https://mcp.sorftime.com?key=YOUR_API_KEY" \
 
 ```bash
 # 需要对100个ASIN逐个调用
-curl -s -X POST "https://mcp.sorftime.com?key=YOUR_API_KEY" \
+curl -s -X POST "https://mcp.sorftime.com?key=YOUR_MCP_KEY" \
   -H "Content-Type: application/json" \
-  -d '{"jsonrpc":"2.0","id":100,"method":"tools/call","params":{"name":"product_detail","arguments":{"site":"US","asin":"B07PWTJ4H1"}}}'
+  -d '{"jsonrpc":"2.0","id":100,"method":"tools/call","params":{"name":"product_detail","arguments":{"amzSite":"US","asin":"B07PWTJ4H1"}}}'
 ```
 
 **批量获取策略**:
@@ -114,9 +114,9 @@ curl -s -X POST "https://mcp.sorftime.com?key=YOUR_API_KEY" \
 **用途**: 获取类目热搜关键词
 
 ```bash
-curl -s -X POST "https://mcp.sorftime.com?key=YOUR_API_KEY" \
+curl -s -X POST "https://mcp.sorftime.com?key=YOUR_MCP_KEY" \
   -H "Content-Type: application/json" \
-  -d '{"jsonrpc":"2.0","id":200,"method":"tools/call","params":{"name":"category_keywords","arguments":{"site":"US","nodeId":"3733551","page":1}}}'
+  -d '{"jsonrpc":"2.0","id":200,"method":"tools/call","params":{"name":"category_keywords","arguments":{"amzSite":"US","nodeId":"3733551","page":1}}}'
 ```
 
 **返回数据字段**:
@@ -135,7 +135,7 @@ curl -s -X POST "https://mcp.sorftime.com?key=YOUR_API_KEY" \
 **用途**: 获取1688采购价格
 
 ```bash
-curl -s -X POST "https://mcp.sorftime.com?key=YOUR_API_KEY" \
+curl -s -X POST "https://mcp.sorftime.com?key=YOUR_MCP_KEY" \
   -H "Content-Type: application/json" \
   -d '{"jsonrpc":"2.0","id":300,"method":"tools/call","params":{"name":"products_1688","arguments":{"searchName":"沙发","page":1}}}'
 ```
@@ -149,7 +149,7 @@ curl -s -X POST "https://mcp.sorftime.com?key=YOUR_API_KEY" \
 **用途**: 搜索TikTok相似产品
 
 ```bash
-curl -s -X POST "https://mcp.sorftime.com?key=YOUR_API_KEY" \
+curl -s -X POST "https://mcp.sorftime.com?key=YOUR_MCP_KEY" \
   -H "Content-Type: application/json" \
   -d '{"jsonrpc":"2.0","id":400,"method":"tools/call","params":{"name":"tiktok_product_search","arguments":{"site":"US","searchName":"sofa","page":1}}}'
 ```

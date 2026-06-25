@@ -111,7 +111,7 @@ Add `.codex/config.example.toml` with a Sorftime streamable HTTP MCP example:
 url = "https://mcp.sorftime.com?key=REPLACE_WITH_SORFTIME_KEY"
 ```
 
-At runtime, `entrypoint.sh` should generate local `.codex/config.toml` from `TIKHUB_TOKEN` when present. `.codex/config.toml` must be gitignored because it can contain secrets.
+At runtime, `entrypoint.sh` should generate local `.codex/config.toml` from `SORFTIME_MCP_KEY` when present. `.codex/config.toml` must be gitignored because it can contain secrets.
 
 ## Environment Variables
 
@@ -121,7 +121,7 @@ Default runtime configuration:
 AGENT_PROVIDER=codex
 OPENAI_API_KEY=your-openai-key
 CODEX_MODEL=gpt-5.4
-TIKHUB_TOKEN=your-sorftime-key
+SORFTIME_MCP_KEY=your-sorftime-mcp-key
 PORT=3005
 ```
 
@@ -132,7 +132,7 @@ AGENT_PROVIDER=claude
 ANTHROPIC_API_KEY=your-anthropic-or-compatible-key
 ANTHROPIC_BASE_URL=https://api.deepseek.com/anthropic
 MODEL=deepseek-v4-flash
-TIKHUB_TOKEN=your-sorftime-key
+SORFTIME_MCP_KEY=your-sorftime-mcp-key
 PORT=3005
 ```
 

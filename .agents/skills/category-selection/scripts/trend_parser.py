@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 Sorftime 类目趋势数据解析器
-解析 category_trend API 返回的 SSE 格式数据
+解析 category_trend MCP 返回的 SSE 格式数据
 """
 
 import re

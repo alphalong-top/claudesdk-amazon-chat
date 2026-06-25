@@ -6,7 +6,7 @@ import { getSandbox, Sandbox as BaseSandbox } from "@cloudflare/sandbox";
 export class ChatSandbox extends BaseSandbox<Env> {
   // Container needs outbound internet for:
   //  - api.deepseek.com (LLM inference)
-  //  - mcp.sorftime.com  (market data API)
+  //  - mcp.sorftime.com  (Sorftime MCP endpoint)
   //  - general web search
   enableInternet = true;
 }

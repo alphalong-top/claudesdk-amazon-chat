@@ -16,7 +16,7 @@ def extract_top_products(file_path: str, limit: int = 100) -> List[Dict]:
     从 Sorftime 响应文件中提取 Top N 产品
 
     Args:
-        file_path: Sorftime API 响应文件路径
+        file_path: Sorftime MCP 响应文件路径
         limit: 提取产品数量
 
     Returns:

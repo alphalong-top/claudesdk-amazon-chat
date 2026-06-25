@@ -1,9 +1,9 @@
-# Sorftime API 快速参考 (Product-Research)
+# Sorftime MCP 快速参考 (Product-Research)
 
-## API 端点
+## MCP 端点
 
 ```
-https://mcp.sorftime.com?key={API_KEY}
+https://mcp.sorftime.com?key={MCP_KEY}
 ```
 
 ## 请求格式
@@ -33,7 +33,7 @@ data: {"result":{"content":[{\"type\":\"text\",\"text\":\"{数据}\"}],\"isError
 
 ---
 
-## 常用 API 工具
+## 常用 MCP 工具
 
 ### 1. category_name_search
 
@@ -43,7 +43,7 @@ data: {"result":{"content":[{\"type\":\"text\",\"text\":\"{数据}\"}],\"isError
 | 参数 | 类型 | 必填 | 说明 |
 |------|------|------|------|
 | amzSite | string | ✓ | 站点代码 (US, GB, DE, etc.) |
-| searchName | string | ✓ | 类目名称关键词 |
+| categoryName | string | ✓ | 类目名称关键词 |
 
 **示例**:
 ```bash
@@ -57,7 +57,7 @@ curl -s -X POST "https://mcp.sorftime.com?key={KEY}" \
       "name": "category_name_search",
       "arguments": {
         "amzSite": "US",
-        "searchName": "bluetooth speaker"
+        "categoryName": "bluetooth speaker"
       }
     }
   }'
@@ -292,7 +292,7 @@ for asin in asins:
 |-----------|------|----------|
 | 200 | 成功 | - |
 | 406 | 参数错误 | 检查参数名称和格式 |
-| 401 | 认证失败 | 检查 API Key |
+| 401 | 认证失败 | 检查 MCP Key |
 | 500 | 服务器错误 | 稍后重试 |
 
 ---

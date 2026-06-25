@@ -14,7 +14,7 @@ user-invocable: true
 **核心特点**：
 - **LLM 驱动**：分析、洞察、决策全部由 LLM 完成
 - **交互式执行**：逐步推进，用户可中途干预
-- **轻量脚本**：仅用于 API 调用和 Dashboard 渲染
+- **轻量脚本**：仅用于 Sorftime MCP 调用和 Dashboard 渲染
 
 ---
 
@@ -25,7 +25,7 @@ user-invocable: true
 | `run_analysis.py` | **主入口脚本**：整合数据采集、分析、报告生成 | 推荐使用 |
 | `collect_data.py` | Sorftime 数据采集（类目、Top100、关键词、趋势） | Step 1 |
 | `get_reviews.py` | 竞品差评数据采集 | Step 4 |
-| `api_client.py` | Sorftime API 调用 + SSE 解析 + 编码修复 | 每次 API 调用 |
+| `api_client.py` | Sorftime MCP HTTP 调用 + SSE 解析 + 编码修复 | 每次 MCP 调用 |
 | `render_dashboard.py` | 生成 Dashboard 可视化看板（v3.1 修复版） | 报告生成阶段 |
 | `fix_data_json.py` | **数据验证和修复脚本**：校验并自动修复 data.json | Dashboard 生成前 |
 | `validate_data.py` | **数据验证脚本**：校验 data.json 字段命名和数据一致性 | 报告生成前 |
@@ -33,7 +33,7 @@ user-invocable: true
 **脚本职责**：
 - **不做分析判断**：所有分析由 LLM 完成
 - **不做复杂计算**：交叉分析让 LLM 从数据中发现
-- **仅做数据搬运**：API → 结构化数据
+- **仅做数据搬运**：Sorftime MCP → 结构化数据
 
 **推荐使用方式**：
 
@@ -142,12 +142,12 @@ python scripts/render_dashboard.py data.json --check
 
 ### Step 1: 数据采集（增强版 v3.0）
 
-**API 调用顺序**：
+**MCP 调用顺序**：
 
-| 步骤 | API | 输出 | 说明 | 优先级 |
+| 步骤 | MCP 工具 | 输出 | 说明 | 优先级 |
 |------|-----|------|------|----------|
 | 0.5 | `search_categories_broadly` | blue_ocean_categories.json | **【新增】蓝海市场发现** | 📋 按需 |
-| 1.1 | `category_name_search` | category_info.json | 按产品名搜索类目（使用 searchName 参数） | ⛔ 必调 |
+| 1.1 | `category_name_search` | category_info.json | 按产品名搜索类目（使用 categoryName 参数） | ⛔ 必调 |
 | 1.2 | `category_report` | top100.json | Top100 产品数据 | ⛔ 必调 |
 | 1.3 | `keyword_detail` × 3+ | keywords.json | 多维度关键词对比 | ⛔ 必调 |
 | 1.4 | `category_trend` | trend.json | 新品占比趋势 | ⛔ 必调 |
@@ -156,10 +156,10 @@ python scripts/render_dashboard.py data.json --check
 | 1.7 | `product_detail` × 6-10 | products.json | 竞品详情（按需） | 📋 按需 |
 | 1.8 | `product_reviews` × 6-10 | reviews.json | 竞品差评（按需） | 📋 按需 |
 
-**⚠️ 重要：API 参数说明（v3.0）**
+**⚠️ 重要：MCP 参数说明（v3.0）**
 
-- `category_name_search` 参数：`{"amzSite": "US", "searchName": "bluetooth speaker"}`
-  - **正确的类目搜索 API，参数名是 searchName**
+- `category_name_search` 参数：`{"amzSite": "US", "categoryName": "bluetooth speaker"}`
+  - **正确的类目搜索 MCP 工具，参数名是 categoryName**
 - `search_categories_broadly` 参数（蓝海发现）：`{"amzSite": "US", "top3Product_sales_share": 0.4}`
 - `potential_product` 参数（潜力产品）：`{"amzSite": "US", "monthlySales_min": 500}`
 - `keyword_extends` 参数（延伸词）：`{"amzSite": "US", "keyword": "bluetooth speaker"}`
@@ -536,11 +536,11 @@ US, GB, DE, FR, IT, ES, CA, JP, MX, AE, AU, BR, SA
 
 ## 注意事项
 
-1. **API Key**：自动从 `.mcp.json` 读取
+1. **MCP Key**：自动从 `SORFTIME_MCP_KEY`、`.mcp.json` 或 `.codex/config.toml` 读取
 2. **数据时效**：Sorftime 数据可能有 1-7 天延迟
-3. **API 限流**：每批最多 8 个并发请求
+3. **MCP 调用限流**：每批最多 8 个并发请求
 4. **编码问题**：脚本自动处理 Unicode-escape 和 Mojibake
-5. **原始数据**：所有 API 响应保存在 `raw/` 目录供验证
+5. **原始数据**：所有 MCP 响应保存在 `raw/` 目录供验证
 
 ---
 
@@ -550,10 +550,10 @@ US, GB, DE, FR, IT, ES, CA, JP, MX, AE, AU, BR, SA
 
 | 错误信息 | 原因 | 解决方案 |
 |----------|------|----------|
-| `HTTP Error 406: Not Acceptable` | API参数错误 | 检查参数名是否为 `searchName` 而非 `productName` |
-| `An error occurred invoking 'xxx'` | API工具不存在 | 检查 TOOLS 映射表中的工具名称 |
+| `HTTP Error 406: Not Acceptable` | MCP 参数错误 | 检查参数名是否符合当前 Sorftime MCP schema |
+| `An error occurred invoking 'xxx'` | MCP 工具不存在 | 检查 TOOLS 映射表中的工具名称 |
 | `未查询到对应产品` | ASIN无效或站点错误 | 验证ASIN格式, 确认产品在该站点销售 |
-| `Authentication required` | API Key错误 | 检查 `.mcp.json` 中的 key 参数 |
+| `Authentication required` | MCP Key错误 | 检查 `SORFTIME_MCP_KEY` 或 MCP 配置中的 key 参数 |
 | 中文乱码 | Mojibake编码 | 脚本自动修复, 或运行 `fix_encoding.py` |
 | `IndentationError: unexpected indent` | Windows 命令行问题 | 使用脚本文件而非 `python -c` |
 | `输出目录路径错误` | 相对路径问题 | 使用 `run_analysis.py`，自动处理路径 |
@@ -584,11 +584,11 @@ python "D:\amazon-mcp\.agents\skills\product-research\scripts\render_dashboard.p
     "D:\amazon-mcp\product-research-reports\{keyword}_{site}_{date}\data.json"
 ```
 
-### API 工具名称对照表
+### MCP 工具名称对照表
 
 | 功能 | 工具名称 | 参数 |
 |------|----------|------|
-| 类目搜索 | `category_name_search` | `amzSite`, `searchName` |
+| 类目搜索 | `category_name_search` | `amzSite`, `categoryName` |
 | 类目报告 | `category_report` | `amzSite`, `nodeId` |
 | 类目趋势 | `category_trend` | `amzSite`, `nodeId`, `trendIndex` |
 | 关键词详情 | `keyword_detail` | `amzSite`, `keyword` |
@@ -600,7 +600,7 @@ python "D:\amazon-mcp\.agents\skills\product-research\scripts\render_dashboard.p
 1. **启用详细输出**: 在脚本中添加 `print()` 调试信息
 2. **检查原始响应**: 查看 SSE 响应的实际内容
 3. **分步执行**: 使用 Python 交互式环境逐行调试
-4. **验证API Key**: `curl "https://mcp.sorftime.com?key=YOUR_KEY" -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'`
+4. **验证 MCP Key**: `curl "https://mcp.sorftime.com?key=YOUR_MCP_KEY" -H "Accept: application/json, text/event-stream" -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'`
 
 ---
 

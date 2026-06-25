@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Sorftime API 客户端 - 统一的数据采集接口
+Sorftime MCP 客户端 - 统一的数据采集接口
 
 v2.2 - 修复大文件 JSON 解析问题
 
-为 product-research Skill 提供简洁的 API 调用方法:
-- 自动从 .mcp.json 读取 API Key
+为 product-research Skill 提供简洁的 Sorftime MCP 调用方法:
+- 自动从 SORFTIME_MCP_KEY、.mcp.json 或 .codex/config.toml 读取 MCP Key
 - SSE 响应解析
 - Mojibake 编码修复
 - 控制字符转义（在 Unicode 解码后执行）
@@ -39,10 +39,16 @@ import sys
 from datetime import datetime
 from typing import Optional, Dict, List, Any
 from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+try:
+    import tomllib
+except ModuleNotFoundError:
+    tomllib = None
 
 
 # ============================================================================
-# API 配置
+# MCP 配置
 # ============================================================================
 
 def get_project_root():
@@ -57,13 +63,86 @@ def get_project_root():
     return os.getcwd()
 
 
-def get_api_key():
+def normalize_mcp_key(value: Optional[str]) -> str:
+    """Return a bare Sorftime key from either a raw key or full MCP URL."""
+    if not value:
+        return ''
+
+    value = value.strip().strip('"').strip("'")
+    if not value:
+        return ''
+
+    if 'key=' in value:
+        parsed = urlparse(value)
+        if parsed.query:
+            key = parse_qs(parsed.query).get('key', [''])[0]
+            if key:
+                return key.strip()
+
+        key = value.split('key=', 1)[-1].split('&', 1)[0]
+        return key.strip()
+
+    return value
+
+
+def extract_sorftime_url_from_json_config(config: Dict[str, Any]) -> str:
+    """Support both project mcpServers shape and official servers shape."""
+    for section_name in ('mcpServers', 'servers'):
+        servers = config.get(section_name, {})
+        if not isinstance(servers, dict):
+            continue
+
+        for server_name, server_config in servers.items():
+            if not isinstance(server_config, dict):
+                continue
+
+            url = server_config.get('url', '')
+            if not isinstance(url, str):
+                continue
+
+            name_matches = 'sorftime' in str(server_name).lower()
+            url_matches = 'mcp.sorftime.com' in url.lower()
+            if name_matches or url_matches:
+                return url
+
+    return ''
+
+
+def extract_sorftime_url_from_toml(data: Dict[str, Any]) -> str:
+    """Find a Sorftime MCP URL in Codex config.toml data."""
+    if not isinstance(data, dict):
+        return ''
+
+    mcp_servers = data.get('mcp_servers', {})
+    if isinstance(mcp_servers, dict):
+        for server_name, server_config in mcp_servers.items():
+            if not isinstance(server_config, dict):
+                continue
+
+            url = server_config.get('url', '')
+            if not isinstance(url, str):
+                continue
+
+            name_matches = 'sorftime' in str(server_name).lower()
+            url_matches = 'mcp.sorftime.com' in url.lower()
+            if name_matches or url_matches:
+                return url
+
+    return ''
+
+
+def get_mcp_key():
     """
-    从 .mcp.json 读取 Sorftime API Key
+    读取 Sorftime MCP Key
 
     Returns:
-        str: API Key
+        str: MCP Key
     """
+    # 运行时 MCP 环境变量优先，避免陈旧的生成配置覆盖新 key。
+    mcp_key = normalize_mcp_key(os.environ.get('SORFTIME_MCP_KEY', ''))
+    if mcp_key:
+        return mcp_key
+
     project_root = get_project_root()
     mcp_config_path = os.path.join(project_root, '.mcp.json')
 
@@ -73,24 +152,38 @@ def get_api_key():
                 content = f.read()
             config = json.loads(content)
 
-            # 从 URL 中提取 API key: https://mcp.sorftime.com?key=XXX
-            sorftime_url = config.get('mcpServers', {}).get('sorftime', {}).get('url', '')
-            if 'key=' in sorftime_url:
-                api_key = sorftime_url.split('key=')[-1]
-                if api_key:
-                    return api_key
+            sorftime_url = extract_sorftime_url_from_json_config(config)
+            mcp_key = normalize_mcp_key(sorftime_url)
+            if mcp_key:
+                return mcp_key
         except Exception as e:
             print(f"⚠ 读取 .mcp.json 失败: {e}")
 
-    # 尝试环境变量
-    api_key = os.environ.get('SORFTIME_API_KEY', '')
-    if api_key:
-        return api_key
+    codex_config_path = os.path.join(project_root, '.codex', 'config.toml')
+    if os.path.exists(codex_config_path):
+        try:
+            with open(codex_config_path, 'rb') as f:
+                content = f.read()
+
+            sorftime_url = ''
+            if tomllib:
+                sorftime_url = extract_sorftime_url_from_toml(tomllib.loads(content.decode('utf-8')))
+            if not sorftime_url:
+                text = content.decode('utf-8', errors='ignore')
+                match = re.search(r'url\s*=\s*["\']([^"\']*mcp\.sorftime\.com[^"\']*)["\']', text)
+                sorftime_url = match.group(1) if match else ''
+
+            mcp_key = normalize_mcp_key(sorftime_url)
+            if mcp_key:
+                return mcp_key
+        except Exception as e:
+            print(f"⚠ 读取 .codex/config.toml 失败: {e}")
 
     raise ValueError(
-        "API Key 未找到。请确保:\n"
-        "1. .mcp.json 文件存在并包含 sorftime 配置，或\n"
-        "2. 设置环境变量 SORFTIME_API_KEY"
+        "Sorftime MCP Key 未找到。请确保:\n"
+        "1. 设置环境变量 SORFTIME_MCP_KEY，或\n"
+        "2. .mcp.json 文件存在并包含 Sorftime 配置，或\n"
+        "3. .codex/config.toml 文件存在并包含 Sorftime MCP 配置"
     )
 
 
@@ -147,7 +240,7 @@ def escape_control_chars_in_json_strings(json_str):
     """
     转义 JSON 字符串值中的控制字符
 
-    问题: API 返回的 JSON 字符串值中包含原始的换行符、制表符等控制字符
+    问题: MCP 返回的 JSON 字符串值中包含原始的换行符、制表符等控制字符
     解决: 在保持 JSON 结构不变的情况下，只转义字符串值内的控制字符
     """
     result = []
@@ -280,21 +373,21 @@ def decode_sse_response(content):
 
 
 # ============================================================================
-# Sorftime API 客户端
+# Sorftime MCP 客户端
 # ============================================================================
 
 class SorftimeClient:
     """
-    Sorftime API 客户端
+    Sorftime MCP 客户端
 
-    提供简洁的方法调用 Sorftime MCP API
+    提供简洁的方法调用 Sorftime MCP 工具
     """
 
-    # API 工具名称映射
+    # MCP 工具名称映射
     TOOLS = {
         # 类目相关
         'search_categories_broadly': 'search_categories_broadly',  # 多维度广泛搜索类目
-        'category_name_search': 'category_name_search',  # 按类目名称搜索（使用 searchName 参数）
+        'category_name_search': 'category_name_search',  # 按类目名称搜索（使用 categoryName 参数）
         'category_report': 'category_report',
         'category_trend': 'category_trend',
         'category_keywords': 'category_keywords',
@@ -320,24 +413,24 @@ class SorftimeClient:
         'ali1688': 'ali1688_similar_product',
     }
 
-    def __init__(self, api_key: Optional[str] = None):
+    def __init__(self, mcp_key: Optional[str] = None):
         """
         初始化客户端
 
         Args:
-            api_key: Sorftime API Key，如果不提供则从 .mcp.json 读取
+            mcp_key: Sorftime MCP Key，如果不提供则从 MCP 配置读取
         """
-        self.api_key = api_key or get_api_key()
-        self.api_url = f'https://mcp.sorftime.com?key={self.api_key}'
+        self.mcp_key = normalize_mcp_key(mcp_key) or get_mcp_key()
+        self.mcp_url = f'https://mcp.sorftime.com?key={self.mcp_key}'
         self.request_id = 0
 
     def _call(self, tool_name: str, arguments: Dict[str, Any]) -> tuple:
         """
-        调用 Sorftime API
+        调用 Sorftime MCP HTTP endpoint
 
         Args:
-            tool_name: API 工具名称
-            arguments: API 参数
+            tool_name: MCP 工具名称
+            arguments: MCP 工具参数
 
         Returns:
             tuple: (解析后的数据 dict, 原始响应 str)
@@ -356,7 +449,7 @@ class SorftimeClient:
 
         try:
             result = subprocess.run(
-                ['curl', '-s', '-X', 'POST', self.api_url,
+                ['curl', '-s', '-X', 'POST', self.mcp_url,
                  '-H', 'Content-Type: application/json',
                  '-H', 'Accept: application/json, text/event-stream',
                  '-d', json.dumps(payload)],
@@ -377,12 +470,12 @@ class SorftimeClient:
             return data, raw_response
 
         except subprocess.CalledProcessError as e:
-            raise RuntimeError(f"API 调用失败: {e}")
+            raise RuntimeError(f"Sorftime MCP 调用失败: {e}")
         except subprocess.TimeoutExpired:
-            raise RuntimeError(f"API 调用超时")
+            raise RuntimeError(f"Sorftime MCP 调用超时")
 
     # ========================================================================
-    # 类目相关 API
+    # 类目相关 MCP 工具
     # ========================================================================
 
     def search_category_by_product_name(
@@ -402,7 +495,7 @@ class SorftimeClient:
         """
         return self._call(
             self.TOOLS['category_name_search'],
-            {"amzSite": site, "searchName": product_name}  # 注意: 参数是 searchName
+            {"amzSite": site, "categoryName": product_name}
         )
 
     def search_category_by_name(
@@ -569,7 +662,7 @@ class SorftimeClient:
         )
 
     # ========================================================================
-    # 关键词相关 API
+    # 关键词相关 MCP 工具
     # ========================================================================
 
     def get_keyword_detail(
@@ -589,7 +682,7 @@ class SorftimeClient:
         """
         return self._call(
             self.TOOLS['keyword_detail'],
-            {"amzSite": site, "keyword": keyword}
+            {"keywordSupportSite": site, "keyword": keyword}
         )
 
     def get_keyword_search_results(
@@ -629,11 +722,11 @@ class SorftimeClient:
         """
         return self._call(
             self.TOOLS['keyword_extends'],
-            {"amzSite": site, "keyword": keyword}
+            {"keywordSupportSite": site, "keyword": keyword}
         )
 
     # ========================================================================
-    # 产品相关 API
+    # 产品相关 MCP 工具
     # ========================================================================
 
     def get_product_detail(
@@ -740,7 +833,7 @@ class SorftimeClient:
         return self._call(self.TOOLS['product_search'], params)
 
     # ========================================================================
-    # 选品相关 API
+    # 选品相关 MCP 工具
     # ========================================================================
 
     def get_potential_products(
@@ -761,6 +854,10 @@ class SorftimeClient:
             dict: 潜力产品列表
         """
         params = {"amzSite": site, "searchName": search_name}
+        if "monthlySales_min" in filters:
+            filters["month_sales_volume_min"] = filters.pop("monthlySales_min")
+        if "monthlySales_max" in filters:
+            filters["month_sales_volume_max"] = filters.pop("monthlySales_max")
         params.update(filters)
         return self._call(self.TOOLS['potential_product'], params)
 
@@ -785,7 +882,7 @@ class SorftimeClient:
         )
 
     # ========================================================================
-    # 供应链 API
+    # 供应链 MCP 工具
     # ========================================================================
 
     def get_1688_products(
@@ -823,11 +920,11 @@ def create_client() -> SorftimeClient:
 if __name__ == "__main__":
     import argparse
 
-    parser = argparse.ArgumentParser(description="Sorftime API 客户端")
+    parser = argparse.ArgumentParser(description="Sorftime MCP 客户端")
     parser.add_argument("tool", choices=[
         "category_report", "keyword_detail", "product_detail",
         "product_reviews", "category_trend"
-    ], help="API 工具名称")
+    ], help="MCP 工具名称")
     parser.add_argument("--site", default="US", help="站点")
     parser.add_argument("--node-id", type=int, help="类目 Node ID")
     parser.add_argument("--keyword", help="关键词")

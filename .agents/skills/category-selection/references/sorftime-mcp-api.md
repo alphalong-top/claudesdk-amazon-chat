@@ -1,8 +1,8 @@
-# Sorftime MCP API 接口文档
+# Sorftime MCP 工具文档
 
 ## 调用方式
 ```bash
-curl -s -X POST "https://mcp.sorftime.com?key={API_KEY}" \
+curl -s -X POST "https://mcp.sorftime.com?key={MCP_KEY}" \
   -H "Content-Type: application/json" \
   -d '{"jsonrpc":"2.0","id":N,"method":"tools/call","params":{"name":"TOOL_NAME","arguments":{...}}}'
 ```

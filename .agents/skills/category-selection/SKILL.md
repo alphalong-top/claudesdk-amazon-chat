@@ -9,22 +9,24 @@ description: "亚马逊品类自动化选品分析技能。通过五维评分模
 
 ```bash
 # 使用品类名称
-python .agents/skills/category-selection/scripts/workflow.py "Sofas" US 20
+python3 .agents/skills/category-selection/scripts/workflow.py "Sofas" US 20
 
 # 直接使用 NodeID (推荐，避免类目搜索问题)
-python .agents/skills/category-selection/scripts/workflow.py 679394011 US 20
+python3 .agents/skills/category-selection/scripts/workflow.py 679394011 US 20
 
 # 指定分析数量
-python .agents/skills/category-selection/scripts/workflow.py "Kitchen" US 50
+python3 .agents/skills/category-selection/scripts/workflow.py "Kitchen" US 50
 ```
 
-**重要更新 (v4.0)**:
-- ✅ **自动读取 API Key**: 无需设置环境变量，自动从 `.mcp.json` 读取
+**重要更新 (v4.1)**:
+- ✅ **自动读取 MCP Key**: 自动从 `SORFTIME_MCP_KEY`、`.mcp.json`、`.codex/config.toml` 读取
+- ✅ **SSE 请求头**: HTTP 调用自动带 `Accept: application/json, text/event-stream`
+- ✅ **当前类目搜索参数**: `category_name_search` 使用 `categoryName`
 - ✅ **修复控制字符**: 自动处理 JSON 字符串值中的未转义换行符、制表符
 - ✅ **改进类目搜索**: 支持模糊匹配和关键词变体
 - ✅ **详细日志**: 执行日志保存到 `execution.log`
 
-### 核心 API 工具
+### 核心 MCP 工具
 
 | 步骤 | 工具/操作 | 用途 | 返回数据大小 |
 |------|----------|------|-------------|
@@ -37,8 +39,9 @@ python .agents/skills/category-selection/scripts/workflow.py "Kitchen" US 50
 
 ### 调用格式
 ```bash
-curl -s -X POST "https://mcp.sorftime.com?key=YOUR_API_KEY" \
+curl -s -X POST "https://mcp.sorftime.com?key=YOUR_MCP_KEY" \
   -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
   -d '{"jsonrpc":"2.0","id":N,"method":"tools/call","params":{"name":"TOOL_NAME","arguments":{"amzSite":"US","nodeId":"NODE_ID"}}}'
 ```
 
@@ -91,9 +94,10 @@ curl -s -X POST "https://mcp.sorftime.com?key=YOUR_API_KEY" \
 #### 步骤 1: 搜索类目获取 nodeId
 
 ```bash
-curl -s -X POST "https://mcp.sorftime.com?key={API_KEY}" \
+curl -s -X POST "https://mcp.sorftime.com?key={MCP_KEY}" \
   -H "Content-Type: application/json" \
-  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"category_name_search","arguments":{"amzSite":"US","searchName":"品类关键词"}}}'
+  -H "Accept: application/json, text/event-stream" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"category_name_search","arguments":{"amzSite":"US","categoryName":"品类关键词"}}}'
 ```
 
 **处理多个类目结果时**：
@@ -114,8 +118,9 @@ Kitchen Storage Accessories: 3744031
 #### 步骤 2: 获取类目报告 (Top100 + 统计)
 
 ```bash
-curl -s -X POST "https://mcp.sorftime.com?key={API_KEY}" \
+curl -s -X POST "https://mcp.sorftime.com?key={MCP_KEY}" \
   -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
   -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"category_report","arguments":{"amzSite":"US","nodeId":"NODE_ID"}}}'
 ```
 
@@ -124,10 +129,10 @@ curl -s -X POST "https://mcp.sorftime.com?key={API_KEY}" \
 **响应处理**:
 ```bash
 # 使用 workflow.py 自动处理 (推荐)
-python .agents/skills/category-selection/scripts/workflow.py "Sofas" US 20
+python3 .agents/skills/category-selection/scripts/workflow.py "Sofas" US 20
 
 # 或手动解码 SSE 响应
-python .agents/skills/category-selection/scripts/sse_decoder.py {temp_file} {output_dir} 20
+python3 .agents/skills/category-selection/scripts/sse_decoder.py {temp_file} {output_dir} 20
 ```
 
 #### 步骤 3: 获取 Top N 产品详情 (并发)
@@ -143,14 +148,14 @@ wait
 #### 步骤 4: 获取类目关键词 (可选)
 
 ```bash
-curl -s -X POST "https://mcp.sorftime.com?key={API_KEY}" \
+curl -s -X POST "https://mcp.sorftime.com?key={MCP_KEY}" \
   -H "Content-Type: application/json" \
   -d '{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"category_keywords","arguments":{"amzSite":"US","nodeId":"NODE_ID","page":1}}}'
 ```
 
 **处理关键词数据**:
 ```bash
-python .agents/skills/category-selection/scripts/keywords_parser.py \
+python3 .agents/skills/category-selection/scripts/keywords_parser.py \
   {temp_file} \
   {output_dir} \
   20
@@ -159,7 +164,7 @@ python .agents/skills/category-selection/scripts/keywords_parser.py \
 #### 步骤 5: 获取历史趋势数据 (可选)
 
 ```bash
-curl -s -X POST "https://mcp.sorftime.com?key={API_KEY}" \
+curl -s -X POST "https://mcp.sorftime.com?key={MCP_KEY}" \
   -H "Content-Type: application/json" \
   -d '{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"category_trend","arguments":{"amzSite":"US","nodeId":"NODE_ID"}}}'
 ```
@@ -221,10 +226,10 @@ curl -s -X POST "https://mcp.sorftime.com?key={API_KEY}" \
 
 ```bash
 # 一键生成所有报告格式
-python .agents/skills/category-selection/scripts/workflow.py "Sofas" US 20
+python3 .agents/skills/category-selection/scripts/workflow.py "Sofas" US 20
 
 # 或分步骤生成
-python .agents/skills/category-selection/scripts/generate_reports.py {data_json}
+python3 .agents/skills/category-selection/scripts/generate_reports.py {data_json}
 ```
 
 **输出文件结构**:
@@ -235,7 +240,7 @@ category-reports/
     ├── data.json                      # 完整解码数据 (中文键)
     ├── top_products.json              # Top N 产品列表
     ├── scores.json                    # 五维评分结果
-    ├── execution.log                  # 执行日志 (v4.0 新增)
+    ├── execution.log                  # 执行日志
     ├── keywords.json                  # 类目关键词
     ├── trend_data.json                # 25个月趋势数据
     ├── adapted_data.json              # Excel 适配数据 (英文键)
@@ -256,7 +261,7 @@ category-reports/
 
 | 脚本 | 用途 | 版本 |
 |------|------|------|
-| `workflow.py` | 一键执行完整分析流程 | **v4.0** |
+| `workflow.py` | 一键执行完整分析流程 | **v4.1** |
 | `sse_decoder.py` | 解码 category_report SSE 响应 | v6.0 |
 | `keywords_parser.py` | 解码 category_keywords 响应 | v3.0 |
 | `trend_parser.py` | 解析趋势数据 | v1.0 |
@@ -269,9 +274,9 @@ category-reports/
 
 ### 数据字段映射
 
-**API 响应字段 → 标准化字段**:
+**MCP 响应字段 → 标准化字段**:
 
-| API 字段 | 标准化字段 | 说明 |
+| MCP 字段 | 标准化字段 | 说明 |
 |----------|-----------|------|
 | ASIN | asin | 产品唯一标识 |
 | 标题/title | title | 产品标题 |
@@ -310,45 +315,54 @@ category-reports/
 
 ## 故障排查
 
-### 常见问题与解决方案 (v4.0 更新)
+### 常见问题与解决方案 (v4.1 更新)
 
-#### 1. API Key 未设置
-**问题**: `❌ API Key 未设置` 或 `Authentication required`
+#### 1. MCP Key 未设置
+**问题**: `❌ Sorftime MCP Key 未设置` 或 `Authentication required`
 
 **原因**:
-1. 环境变量 `SORFTIME_API_KEY` 未设置
-2. `.mcp.json` 文件不存在或格式错误
+1. 环境变量 `SORFTIME_MCP_KEY` 未设置
+2. `.mcp.json` 或 `.codex/config.toml` 文件不存在或格式错误
+3. 已配置 key 过期或无 MCP 权限
 
-**解决方案** (v4.0 已修复):
-- workflow.py v4.0 会自动从 `.mcp.json` 读取 API Key
-- 确保项目根目录存在 `.mcp.json` 文件，格式如下：
+**解决方案** (v4.1 已修复):
+- workflow.py v4.1 会优先读取运行时环境变量，避免陈旧配置覆盖新 key
+- 可使用 `.mcp.json`，格式如下：
 ```json
 {
   "mcpServers": {
     "sorftime": {
-      "url": "https://mcp.sorftime.com?key=YOUR_API_KEY"
+      "url": "https://mcp.sorftime.com?key=YOUR_MCP_KEY"
     }
   }
 }
 ```
 
+或使用 `.codex/config.toml`：
+```toml
+[mcp_servers.sorftime]
+url = "https://mcp.sorftime.com?key=YOUR_MCP_KEY"
+startup_timeout_sec = 20
+tool_timeout_sec = 120
+```
+
 **手动设置环境变量 (备用)**:
 ```bash
 # Windows PowerShell
-$env:SORFTIME_API_KEY="your_api_key"
+$env:SORFTIME_MCP_KEY="your_mcp_key"
 
 # Linux/Mac
-export SORFTIME_API_KEY="your_api_key"
+export SORFTIME_MCP_KEY="your_mcp_key"
 ```
 
 #### 2. JSON 解析失败 - 未转义的控制字符
 **问题**: `JSONDecodeError: Invalid control character at: line 1 column 3401`
 
-**原因**: API 返回的 JSON 字符串值中包含原始的换行符（\n）、制表符（\t）等控制字符，这些控制字符没有被正确转义
+**原因**: MCP 返回的 JSON 字符串值中包含原始的换行符（\n）、制表符（\t）等控制字符，这些控制字符没有被正确转义
 
 **示例**:
 ```json
-// 错误格式（API 返回的原始格式）
+// 错误格式（MCP 返回的原始格式）
 {"标题": "类目：Renewed Laptops，排名:2
 类目：Traditional Laptops，排名:11"}
 
@@ -356,7 +370,7 @@ export SORFTIME_API_KEY="your_api_key"
 {"标题": "类目：Renewed Laptops，排名:2\\n类目：Traditional Laptops，排名:11"}
 ```
 
-**解决方案** (v4.0 已修复):
+**解决方案** (v4.1 已修复):
 - `escape_control_chars_in_json_strings()` 函数自动转义字符串值内的控制字符
 - 该函数只处理字符串值内部的控制字符，不影响 JSON 结构
 
@@ -367,34 +381,35 @@ export SORFTIME_API_KEY="your_api_key"
 1. 大类目（如 "Computers & Accessories"）可能只返回子类目列表
 2. 类目名称不准确
 
-**解决方案** (v4.0 已改进):
-1. workflow.py v4.0 会自动尝试多种搜索变体
+**解决方案** (v4.1 已改进):
+1. workflow.py v4.1 会自动尝试多种搜索变体
 2. 使用更具体的子类目名称
 3. **推荐**: 直接使用类目 NodeID 查询
 
 **获取 NodeID 的方法**:
 ```bash
 # 先用大类目搜索，查看返回的子类目列表
-curl -s -X POST "https://mcp.sorftime.com?key={API_KEY}" \
+curl -s -X POST "https://mcp.sorftime.com?key={MCP_KEY}" \
   -H "Content-Type: application/json" \
-  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"category_name_search","arguments":{"amzSite":"US","searchName":"Laptop"}}}'
+  -H "Accept: application/json, text/event-stream" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"category_name_search","arguments":{"amzSite":"US","categoryName":"Laptop"}}}'
 ```
 
 #### 4. 数据解析失败 (Mojibake 编码问题)
 **问题**: data.json 中的中文显示为 "Top100äº§å" 等乱码
 
-**原因**: API 返回 Unicode-escape 格式 (\u4ea7\u54c1)，解码后产生 Mojibake
+**原因**: MCP 返回 Unicode-escape 格式 (\u4ea7\u54c1)，解码后产生 Mojibake
 
-**解决方案** (v4.0 已自动修复):
+**解决方案** (v4.1 已自动修复):
 - `fix_mojibake()` 函数自动修复编码问题
 - 在 Unicode-escape 解码后立即应用 `.encode('latin-1').decode('utf-8')`
 
 #### 5. Python dict 格式问题
 **问题**: "Expecting property name enclosed in double quotes"
 
-**原因**: API 返回 Python dict 格式（单引号），不是标准 JSON
+**原因**: MCP 返回 Python dict 格式（单引号），不是标准 JSON
 
-**解决方案** (v4.0 已修复):
+**解决方案** (v4.1 已修复):
 - `python_dict_to_json()` 函数正确处理单引号转换
 - 同时处理 True/False/None 字面量
 
@@ -410,7 +425,8 @@ curl -s -X POST "https://mcp.sorftime.com?key={API_KEY}" \
 
 | 脚本 | 版本 | 更新内容 |
 |------|------|----------|
-| `workflow.py` | **v4.0** | ✅ 从 .mcp.json 自动读取 API Key<br>✅ 修复 JSON 字符串中未转义的控制字符<br>✅ 改进类目搜索策略<br>✅ 新增执行日志<br>✅ 更详细的错误信息 |
+| `workflow.py` | **v4.1** | ✅ 读取 `SORFTIME_MCP_KEY` 和 `.codex/config.toml`<br>✅ HTTP 调用带 SSE `Accept` 头<br>✅ 类目搜索使用 `categoryName` |
+| `workflow.py` | **v4.0** | ✅ 从 .mcp.json 自动读取 MCP Key<br>✅ 修复 JSON 字符串中未转义的控制字符<br>✅ 改进类目搜索策略<br>✅ 新增执行日志<br>✅ 更详细的错误信息 |
 | `sse_decoder.py` | v6.0 | Mojibake 自动修复、括号匹配、Python dict 转换 |
 | `generate_reports.py` | v3.0 | 完整变量替换、分析文本生成 |
 
@@ -418,7 +434,7 @@ curl -s -X POST "https://mcp.sorftime.com?key={API_KEY}" \
 
 1. **查看执行日志**:
 ```bash
-# workflow.py v4.0 会自动保存执行日志
+# workflow.py v4.1 会自动保存执行日志
 cat category-reports/{Category}_{Site}_{YYYYMMDD}/execution.log
 ```
 
@@ -441,11 +457,12 @@ with open('data.json', 'rb') as f:
 python -m json.tool data.json
 ```
 
-5. **测试 API 连接**:
+5. **测试 MCP 连接**:
 ```bash
 curl -s -X POST "https://mcp.sorftime.com?key={YOUR_KEY}" \
   -H "Content-Type: application/json" \
-  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"category_name_search","arguments":{"amzSite":"US","searchName":"Kitchen"}}}'
+  -H "Accept: application/json, text/event-stream" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"category_name_search","arguments":{"amzSite":"US","categoryName":"Kitchen"}}}'
 ```
 
 ---
@@ -460,10 +477,10 @@ curl -s -X POST "https://mcp.sorftime.com?key={YOUR_KEY}" \
 
 ## 注意事项
 
-1. **API Key 配置**:
-   - 推荐在 `.mcp.json` 中配置（v4.0 自动读取）
-   - 也可以使用环境变量 `SORFTIME_API_KEY`
-2. **参数名称**: 使用 `amzSite` 而非 `site`
+1. **MCP Key 配置**:
+   - 推荐使用环境变量 `SORFTIME_MCP_KEY`
+   - 兼容 `.mcp.json` 和 `.codex/config.toml`
+2. **参数名称**: 使用 `amzSite` 而非 `site`；类目搜索使用 `categoryName`
 3. **id 递增**: 每个请求的 `id` 字段必须递增 (1, 2, 3...)
 4. **并发限制**: 建议最多 3-5 个并发请求
 5. **数据时效**: 数据可能有 1-7 天延迟
@@ -474,10 +491,10 @@ curl -s -X POST "https://mcp.sorftime.com?key={YOUR_KEY}" \
 ## 参考文档
 
 - [评分标准详解](references/scoring-standard.md)
-- [API 快速参考](references/api-quick-reference.md)
-- [Sorftime MCP API 文档](references/sorftime-mcp-api.md)
-- [类目 API 参考](references/category-api-reference.md)
+- [MCP 快速参考](references/api-quick-reference.md)
+- [Sorftime MCP 文档](references/sorftime-mcp-api.md)
+- [类目 MCP 参考](references/category-api-reference.md)
 
 ---
 
-*本 Skill 由 Claude Code 维护 | 最后更新: 2026-03-05 (v4.0)*
+*本 Skill 由 Claude Code 维护 | 最后更新: 2026-06-25 (v4.1)*

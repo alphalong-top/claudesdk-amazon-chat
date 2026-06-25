@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 品类选品一体化分析脚本
-一个命令完成：API 调用 → 数据解析 → 报告生成
+一个命令完成：MCP 调用 → 数据解析 → 报告生成
 """
 
 import os
@@ -19,17 +19,17 @@ from typing import Dict, List, Optional
 class CategoryAnalyzer:
     """品类选品一体化分析器"""
 
-    def __init__(self, api_key: Optional[str] = None):
+    def __init__(self, mcp_key: Optional[str] = None):
         """初始化分析器"""
-        self.api_key = api_key or self._load_api_key()
+        self.mcp_key = mcp_key or self._load_mcp_key()
         self.base_url = "https://mcp.sorftime.com"
         self.request_id = 0
         self.category_name = None
         self.site = "US"
         self.limit = 100
 
-    def _load_api_key(self) -> str:
-        """从配置文件加载 API Key"""
+    def _load_mcp_key(self) -> str:
+        """从配置文件加载 MCP Key"""
         config_file = Path(".mcp.json")
         if config_file.exists():
             with open(config_file, 'r', encoding='utf-8') as f:
@@ -43,9 +43,9 @@ class CategoryAnalyzer:
         self.request_id += 1
         return self.request_id
 
-    def _call_api(self, tool_name: str, arguments: Dict) -> Optional[Dict]:
-        """调用 Sorftime MCP API"""
-        url = f"{self.base_url}?key={self.api_key}"
+    def _call_mcp_tool(self, tool_name: str, arguments: Dict) -> Optional[Dict]:
+        """调用 Sorftime MCP 端点"""
+        url = f"{self.base_url}?key={self.mcp_key}"
         payload = {
             'jsonrpc': '2.0',
             'id': self._get_next_id(),
@@ -61,7 +61,10 @@ class CategoryAnalyzer:
                 url,
                 json=payload,
                 timeout=120,
-                headers={'Content-Type': 'application/json'}
+                headers={
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json, text/event-stream',
+                }
             )
 
             if response.status_code != 200:
@@ -191,9 +194,9 @@ class CategoryAnalyzer:
         """搜索品类获取 nodeId"""
         print(f"[1/6] 搜索类目: {category_name} ({site})")
 
-        result = self._call_api('category_name_search', {
+        result = self._call_mcp_tool('category_name_search', {
             'amzSite': site,
-            'searchName': category_name
+            'categoryName': category_name
         })
 
         if not result:
@@ -235,7 +238,7 @@ class CategoryAnalyzer:
         """获取类目报告"""
         print(f"[2/6] 获取类目报告...")
 
-        result = self._call_api('category_report', {
+        result = self._call_mcp_tool('category_report', {
             'amzSite': self.site,
             'nodeId': node_id
         })

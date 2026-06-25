@@ -6,7 +6,7 @@ interface Env {
   // Runtime keys
   OPENAI_API_KEY: string;
   CODEX_API_KEY: string;
-  SORFTIME_API_KEY: string;
+  SORFTIME_MCP_KEY: string;
 
   // Vars
   AGENT_PROVIDER: string;

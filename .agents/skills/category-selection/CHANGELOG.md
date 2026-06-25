@@ -4,25 +4,25 @@
 
 ### v4.0 更新 - 重大 Bug 修复和稳定性改进
 
-**背景**: 在实际使用中发现多个问题，包括 API Key 配置、JSON 解析失败、类目搜索失败等。本次更新系统性地修复了所有已知问题。
+**背景**: 在实际使用中发现多个问题，包括 MCP Key 配置、JSON 解析失败、类目搜索失败等。本次更新系统性地修复了所有已知问题。
 
 ### 主要改进
 
-#### 1. 自动 API Key 配置 ✅
-**问题**: 需要手动设置环境变量 `SORFTIME_API_KEY`，用户体验不友好
+#### 1. 自动 MCP Key 配置 ✅
+**问题**: 需要手动设置 Sorftime MCP Key，用户体验不友好
 
 **修复**:
-- 新增 `get_api_key()` 函数，自动从 `.mcp.json` 读取 API Key
+- 新增 `get_mcp_key()` 函数，自动从 `.mcp.json` 读取 MCP Key
 - 支持多源配置：环境变量 > .mcp.json 配置文件
-- 添加 API Key 有效性检查和友好错误提示
+- 添加 MCP Key 有效性检查和友好错误提示
 
 ```python
 # 代码示例
-def get_api_key():
+def get_mcp_key():
     # 1. 尝试环境变量
-    api_key = os.environ.get('SORFTIME_API_KEY', '')
-    if api_key:
-        return api_key
+    mcp_key = os.environ.get('SORFTIME_MCP_KEY', '')
+    if mcp_key:
+        return mcp_key
 
     # 2. 尝试从 .mcp.json 读取
     mcp_config_path = os.path.join(PROJECT_ROOT, '.mcp.json')
@@ -42,11 +42,11 @@ def get_api_key():
 #### 2. JSON 字符串值中未转义控制字符修复 ✅
 **问题**: `JSONDecodeError: Invalid control character at: line 1 column 3401`
 
-**根本原因**: API 返回的 JSON 字符串值中包含原始的换行符（`\n`）、制表符（`\t`）等控制字符，这些字符没有被正确转义为 `\n`、`\t` 序列
+**根本原因**: MCP 返回的 JSON 字符串值中包含原始的换行符（`\n`）、制表符（`\t`）等控制字符，这些字符没有被正确转义为 `\n`、`\t` 序列
 
 **示例**:
 ```json
-// API 返回的原始格式（错误）
+// MCP 返回的原始格式（错误）
 {"标题": "类目：Renewed Laptops，排名:2
 类目：Traditional Laptops，排名:11"}
 
@@ -139,10 +139,10 @@ def log(self, message: str, level: str = 'INFO'):
 **问题**: 错误信息不明确，难以定位问题
 
 **改进**:
-- API Key 未检查时提供明确的配置指引
+- MCP Key 未检查时提供明确的配置指引
 - JSON 解析失败时保存调试信息到 `parse_debug.txt`
 - 认证失败时提供明确的错误提示
-- 所有 API 调用都有超时处理
+- 所有 MCP 调用都有超时处理
 
 **影响**: 用户体验更好，问题更容易解决
 
@@ -152,7 +152,7 @@ def log(self, message: str, level: str = 'INFO'):
 
 在 `SKILL.md` 中新增详细的故障排查章节，包括：
 
-1. **API Key 未设置** - 解释两种配置方式和自动加载逻辑
+1. **MCP Key 未设置** - 解释两种配置方式和自动加载逻辑
 2. **JSON 解析失败 - 控制字符** - 详细说明根本原因和修复方法
 3. **类目未找到** - 提供多种解决方案
 4. **Mojibake 编码问题** - 手动修复方法
@@ -165,8 +165,8 @@ def log(self, message: str, level: str = 'INFO'):
 
 | 文件 | 版本 | 更新内容 |
 |------|------|----------|
-| `workflow.py` | v4.0 | ✅ 自动 API Key 加载<br>✅ 控制字符转义修复<br>✅ 改进类目搜索<br>✅ 执行日志<br>✅ 错误处理增强 |
-| `SKILL.md` | v4.0 | ✅ 更新 API Key 配置说明<br>✅ 新增控制字符问题排查<br>✅ 更新故障排查指南<br>✅ 版本号更新到 v4.0 |
+| `workflow.py` | v4.0 | ✅ 自动 MCP Key 加载<br>✅ 控制字符转义修复<br>✅ 改进类目搜索<br>✅ 执行日志<br>✅ 错误处理增强 |
+| `SKILL.md` | v4.0 | ✅ 更新 MCP Key 配置说明<br>✅ 新增控制字符问题排查<br>✅ 更新故障排查指南<br>✅ 版本号更新到 v4.0 |
 
 ---
 
@@ -349,7 +349,7 @@ Claude Code
     ↓
 SorftimeMCPClient (直接 HTTP 请求)
     ↓
-Sorftime API (绕过 MCP)
+Sorftime MCP
     ↓
 自定义解析器
 ```

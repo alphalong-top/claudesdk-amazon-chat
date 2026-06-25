@@ -28,7 +28,8 @@
 AGENT_PROVIDER=codex
 OPENAI_API_KEY=your-openai-api-key
 CODEX_MODEL=gpt-5.4
-TIKHUB_TOKEN=your-sorftime-mcp-key
+OPENAI_BASE_URL=https://api.openai.com/v1
+SORFTIME_MCP_KEY=your-sorftime-mcp-key
 PORT=3000
 ```
 
@@ -39,11 +40,11 @@ AGENT_PROVIDER=claude
 ANTHROPIC_API_KEY=your-anthropic-or-compatible-key
 ANTHROPIC_BASE_URL=https://api.deepseek.com/anthropic
 MODEL=deepseek-v4-flash
-TIKHUB_TOKEN=your-sorftime-mcp-key
+SORFTIME_MCP_KEY=your-sorftime-mcp-key
 PORT=3000
 ```
 
-`.env` 不提交 git。容器启动时 `entrypoint.sh` 会根据 `TIKHUB_TOKEN` 生成 `.mcp.json` 和 `.codex/config.toml`。
+`.env` 不提交 git。容器启动时 `entrypoint.sh` 会根据 `SORFTIME_MCP_KEY` 生成 `.mcp.json` 和 `.codex/config.toml`。
 
 ## 部署步骤
 
@@ -65,7 +66,7 @@ npx wrangler deploy
 3. 请求 `/api/health`，确认：
    - `env.provider` 为 `codex`。
    - `env.hasProviderKey` 为 `true`。
-   - `env.hasSorftimeToken` 或 `env.hasMcpConfig` 为 `true`。
+   - `env.hasSorftimeMcpKey` 或 `env.hasMcpConfig` 为 `true`。
 4. 输入测试命令：`/review-analysis B000RHMWBQ US`。
 
 ## 报告路径
@@ -90,7 +91,7 @@ Worker 需要代理这些容器路径：
 
 ### Sorftime 数据获取失败
 
-检查 `TIKHUB_TOKEN` 是否有效。容器启动日志应出现 `.mcp.json generated` 和 `.codex/config.toml generated`。
+检查 `SORFTIME_MCP_KEY` 是否有效。容器启动日志应出现 `.mcp.json generated` 和 `.codex/config.toml generated`。
 
 ### 报告文件丢失
 

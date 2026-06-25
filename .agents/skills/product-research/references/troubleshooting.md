@@ -5,7 +5,7 @@
 ```
 问题发生
     ↓
-是 API 调用错误? → 查看第2节
+是 MCP 调用错误? → 查看第2节
     ↓
 是数据解析错误? → 查看第3节
     ↓
@@ -22,7 +22,7 @@
 
 **症状**: `HTTP Error 406: Not Acceptable`
 
-**原因**: API 参数名称错误
+**原因**: MCP 参数名称错误
 
 **解决方案**:
 ```python
@@ -37,7 +37,7 @@ client.search_category_by_product_name('US', 'bluetooth speaker')
 # 或直接调用
 client._call('category_name_search', {
     'amzSite': 'US',
-    'searchName': 'bluetooth speaker'  # 正确!
+    'categoryName': 'bluetooth speaker'  # 正确!
 })
 ```
 
@@ -62,7 +62,7 @@ for kw in keywords:
 
 ---
 
-## 2. API 调用错误
+## 2. MCP 调用错误
 
 ### 问题: "An error occurred invoking 'xxx'"
 
@@ -83,16 +83,17 @@ for kw in keywords:
 
 **检查**:
 ```bash
-# 验证 API Key
+# 验证 MCP Key
 curl "https://mcp.sorftime.com?key=YOUR_KEY" \
   -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
 ```
 
 **解决方案**:
 1. 检查 `.mcp.json` 文件
 2. 确认 URL 格式: `https://mcp.sorftime.com?key=XXX`
-3. 获取新 API Key: https://sorftime.com/zh-cn/mcp
+3. 获取新 MCP Key: https://sorftime.com/zh-cn/mcp
 
 ---
 
@@ -126,7 +127,7 @@ def safe_extract_products(data):
 
 ### 问题: SSE 响应解析失败
 
-**症状**: `API 返回数据解析失败`
+**症状**: `MCP 返回数据解析失败`
 
 **调试方法**:
 ```python

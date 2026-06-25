@@ -59,14 +59,14 @@ Amazon-Chat Cloudflare Sandbox 部署改造计划
 
  文件: amazon-chat/entrypoint.sh
 
- 启动时生成 .mcp.json 和 .codex/config.toml（从环境变量读取 Sorftime API Key）：
+ 启动时生成 .mcp.json 和 .codex/config.toml（从环境变量读取 Sorftime MCP Key）：
 
  #!/bin/bash
  cat > .mcp.json << EOF
  {
    "mcpServers": {
      "sorftime": {
-       "url": "https://mcp.sorftime.com?key=${SORFTIME_API_KEY}"
+       "url": "https://mcp.sorftime.com?key=${SORFTIME_MCP_KEY}"
      }
    }
  }
@@ -74,7 +74,7 @@ Amazon-Chat Cloudflare Sandbox 部署改造计划
  mkdir -p .codex
  cat > .codex/config.toml << EOF
  [mcp_servers.sorftime]
- url = "https://mcp.sorftime.com?key=${SORFTIME_API_KEY}"
+ url = "https://mcp.sorftime.com?key=${SORFTIME_MCP_KEY}"
  startup_timeout_sec = 20
  tool_timeout_sec = 120
  EOF
@@ -107,7 +107,7 @@ Amazon-Chat Cloudflare Sandbox 部署改造计划
 
  4d: cloudflare/src/index.ts — 核心 Worker + DO
 
- ChatSandbox 类：继承 @cloudflare/sandbox 的 Sandbox，配置网络（需要外网访问 Sorftime API + DeepSeek API）
+ ChatSandbox 类：继承 @cloudflare/sandbox 的 Sandbox，配置网络（需要外网访问 Sorftime MCP + DeepSeek API）
 
  ChatProxy DO：
  1. 接受浏览器 WebSocket（WebSocketPair）
@@ -168,7 +168,7 @@ Amazon-Chat Cloudflare Sandbox 部署改造计划
   ├────────────────────┼────────────────────────────────────┼───────────────────────────────────────────────┤
   │ AGENT_PROVIDER     │ codex                              │ 默认 Agent 后端                               │
   ├────────────────────┼────────────────────────────────────┼───────────────────────────────────────────────┤
-  │ TIKHUB_TOKEN       │ your-sorftime-mcp-key              │ Sorftime Key（生成 .mcp.json 和 Codex MCP）   │
+  │ SORFTIME_MCP_KEY   │ your-sorftime-mcp-key              │ Sorftime Key（生成 .mcp.json 和 Codex MCP）   │
   ├────────────────────┼────────────────────────────────────┼───────────────────────────────────────────────┤
   │ PORT               │ 3000                               │ 容器内端口（已在 .env）                       │
   └────────────────────┴────────────────────────────────────┴───────────────────────────────────────────────┘

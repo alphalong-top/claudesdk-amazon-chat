@@ -29,7 +29,7 @@ export function getAgentRuntimeHealth(): AgentRuntimeHealth {
     hasProviderKey: provider === "claude"
       ? !!process.env.ANTHROPIC_API_KEY
       : !!process.env.OPENAI_API_KEY,
-    hasSorftimeToken: !!process.env.TIKHUB_TOKEN,
+    hasSorftimeMcpKey: !!process.env.SORFTIME_MCP_KEY,
     hasMcpConfig: fs.existsSync(mcpPath),
     hasCodexConfig: fs.existsSync(codexConfigPath),
   };

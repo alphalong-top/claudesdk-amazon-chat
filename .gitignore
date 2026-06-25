@@ -24,4 +24,6 @@ __pycache__/
 /category-reports
 /keyword-reports
 /product-research-reports
+/.firecrawl
+/AGENT_HANDOFF.md
 *.log

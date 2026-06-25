@@ -6,14 +6,14 @@ set -a
 source .env 2>/dev/null || true
 set +a
 
-# Generate .mcp.json from TIKHUB_TOKEN (Sorftime API Key)
-if [ -n "$TIKHUB_TOKEN" ]; then
+# Generate MCP config from Sorftime MCP key.
+if [ -n "$SORFTIME_MCP_KEY" ]; then
   mkdir -p .codex
   cat > .mcp.json << MCPEOF
 {
   "mcpServers": {
     "sorftime": {
-      "url": "https://mcp.sorftime.com?key=${TIKHUB_TOKEN}"
+      "url": "https://mcp.sorftime.com?key=${SORFTIME_MCP_KEY}"
     }
   }
 }
@@ -22,7 +22,7 @@ MCPEOF
 
   cat > .codex/config.toml << CODEXEOF
 [mcp_servers.sorftime]
-url = "https://mcp.sorftime.com?key=${TIKHUB_TOKEN}"
+url = "https://mcp.sorftime.com?key=${SORFTIME_MCP_KEY}"
 startup_timeout_sec = 20
 tool_timeout_sec = 120
 CODEXEOF

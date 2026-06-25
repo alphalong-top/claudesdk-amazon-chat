@@ -39,17 +39,18 @@ product-research (选品决策)
     └──→ review-analysis (评论痛点)
 ```
 
-### 2.3 数据源：Sorftime MCP API
+### 2.3 数据源：Sorftime MCP
 
 所有技能共享 Sorftime MCP 作为唯一数据源，通过 HTTP POST + SSE 协议调用：
 
 ```bash
-curl -s -X POST "https://mcp.sorftime.com?key={API_KEY}" \
+curl -s -X POST "https://mcp.sorftime.com?key={MCP_KEY}" \
   -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
   -d '{"jsonrpc":"2.0","id":N,"method":"tools/call","params":{"name":"TOOL_NAME","arguments":{...}}}'
 ```
 
-覆盖 **34 个 API 端点**：
+覆盖 **34 个 MCP 工具**：
 - 亚马逊产品接口 (9个)：product_detail, product_reviews, product_trend 等
 - 亚马逊类目接口 (7个)：category_report, category_trend 等
 - 亚马逊关键词接口 (4个)：keyword_detail, keyword_related_words 等
@@ -63,7 +64,7 @@ curl -s -X POST "https://mcp.sorftime.com?key={API_KEY}" \
 allowedTools: [
   "Skill",      // 跨技能调用
   "Task",       // 并行子任务
-  "Bash",       // 关键！curl API调用 + Python脚本执行
+  "Bash",       // 关键！curl MCP调用 + Python脚本执行
   "Read",       // 读取配置(.mcp.json)和脚本
   "Write",      // 保存报告文件
   "Glob",       // 查找已生成的报告
@@ -73,7 +74,7 @@ allowedTools: [
 ]
 ```
 
-**Bash 是本项目的关键工具**：所有 Sorftime API 调用都通过 `curl` 发起，数据采集和报告生成依赖 Python 脚本执行。
+**Bash 是本项目的关键工具**：所有 Sorftime MCP 调用都通过 `curl` 发起，数据采集和报告生成依赖 Python 脚本执行。
 
 ---
 
@@ -101,7 +102,7 @@ allowedTools: [
 ┌────────────────────────┴────────────────────────────────────┐
 │              Claude AI + 5 Amazon Skills                     │
 │  ┌──────────────────────────────────────────────────────┐   │
-│  │  Sorftime MCP API ←── curl (Bash) ──→ 数据采集       │   │
+│  │  Sorftime MCP ←── curl (Bash) ──→ 数据采集           │   │
 │  │  Python Scripts (Bash) ──→ 数据处理 + 报告生成        │   │
 │  └──────────────────────────────────────────────────────┘   │
 └─────────────────────────────────────────────────────────────┘
@@ -114,7 +115,7 @@ allowedTools: [
 | 前端 | React 18 + Tailwind CSS 4 + Vite 6 | 同系列项目统一技术栈 |
 | 后端 | Express + WebSocket (ws) | 实时双向通信 |
 | AI | Claude Agent SDK (`@anthropic-ai/claude-agent-sdk`) | `query()` + MessageQueue 模式 |
-| 数据 | Sorftime MCP API | 34 个亚马逊/TikTok/1688 数据接口 |
+| 数据 | Sorftime MCP | 34 个亚马逊/TikTok/1688 数据工具 |
 | 脚本 | Python 3 (已有脚本) | category-selection 19个, keyword-research 10个, product-research 6个 |
 | 部署 | `.claude/skills/` + `settingSources: ["project"]` | SDK 自动加载技能 |
 
@@ -144,8 +145,8 @@ systemPrompt: `你是 AmazonChat，一个专业的 AI 亚马逊卖家调研助�
 - review-analysis：差评痛点分类、6维分析、改进建议和客服模板
 
 工作原则：
-1. 所有数据通过 Sorftime MCP API 获取（使用 curl 调用）
-2. API Key 从 .mcp.json 文件读取
+1. 所有数据通过 Sorftime MCP 获取（使用 curl 调用）
+2. MCP Key 从 .mcp.json 文件读取
 3. 使用 Python 脚本处理数据和生成报告
 4. 报告输出到 reports/ 目录，按技能类型组织
 5. 用中文回复用户
@@ -319,7 +320,7 @@ amazon-chat/
 ## 九、注意事项
 
 1. **Python 环境**：category-selection 和 keyword-research 的脚本需要 Python 3，确保运行环境已安装
-2. **API Key 安全**：Sorftime API Key 存储在 `.mcp.json`，技能通过 Read 工具读取
+2. **MCP Key 安全**：Sorftime MCP Key 存储在 `.mcp.json`，技能通过 Read 工具读取
 3. **SSE 响应处理**：Sorftime MCP 使用 Server-Sent Events 协议，大数据响应需特殊处理
 4. **脚本路径**：Python 脚本使用相对路径 `.claude/skills/{skill-name}/scripts/`，需确保工作目录正确
 5. **报告目录**：需同时扫描 `reports/` 和 `review-analysis-reports/` 两个根目录

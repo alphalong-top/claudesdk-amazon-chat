@@ -108,7 +108,7 @@ export class CodexAgentSession implements AgentSessionLike {
 - 工作目录：${path.resolve(process.cwd())}
 - Codex skills 目录：.agents/skills
 - Claude 兼容 skills 目录：.claude/skills
-- Sorftime 配置优先检查：.mcp.json、.codex/config.toml、TIKHUB_TOKEN
+- Sorftime MCP 配置优先检查：SORFTIME_MCP_KEY、.mcp.json、.codex/config.toml；当前项目只通过 Sorftime MCP 端点访问数据，不使用 Sorftime CLI
 
 用户消息：
 ${content}`;

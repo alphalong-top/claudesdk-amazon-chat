@@ -42,7 +42,7 @@
 - **前端**: React 18 + Tailwind CSS 4 + Vite 6
 - **后端**: Express + WebSocket + Claude Agent SDK
 - **数据处理**: Python 3 (35+个脚本)
-- **数据源**: Sorftime MCP API
+- **数据源**: Sorftime MCP
 
 ---
 

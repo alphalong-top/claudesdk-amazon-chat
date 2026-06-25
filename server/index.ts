@@ -44,6 +44,7 @@ const REVIEW_REPORTS_DIR = path.resolve(process.cwd(), "review-analysis-reports"
 const CATEGORY_REPORTS_DIR = path.resolve(process.cwd(), "category-reports");
 const KEYWORD_REPORTS_DIR = path.resolve(process.cwd(), "keyword-reports");
 const PRODUCT_RESEARCH_REPORTS_DIR = path.resolve(process.cwd(), "product-research-reports");
+const HIDDEN_REPORT_DIRS = new Set(["archive"]);
 
 [UPLOAD_DIR, REPORTS_DIR, REVIEW_REPORTS_DIR, CATEGORY_REPORTS_DIR, KEYWORD_REPORTS_DIR, PRODUCT_RESEARCH_REPORTS_DIR].forEach((d) => {
   if (!fs.existsSync(d)) fs.mkdirSync(d, { recursive: true });
@@ -111,14 +112,15 @@ async function startListening(session: Session) {
   }
 }
 
-function scanDir(dir: string, base: string): any[] {
+function scanDir(dir: string, base: string, urlPrefix = ""): any[] {
   const items: any[] = [];
   try {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (entry.isDirectory() && HIDDEN_REPORT_DIRS.has(entry.name)) continue;
       const fullPath = path.join(dir, entry.name);
-      const relPath = path.relative(base, fullPath).replace(/\\/g, "/");
+      const relPath = path.posix.join(urlPrefix, path.relative(base, fullPath).replace(/\\/g, "/"));
       if (entry.isDirectory()) {
-        const children = scanDir(fullPath, base);
+        const children = scanDir(fullPath, base, urlPrefix);
         if (children.length > 0) {
           items.push({ name: entry.name, path: relPath, type: "directory", children });
         }
@@ -133,27 +135,27 @@ function scanDir(dir: string, base: string): any[] {
 function scanReports(): any[] {
   const tree: any[] = [];
 
-  const reports = scanDir(REPORTS_DIR, REPORTS_DIR);
+  const reports = scanDir(REPORTS_DIR, REPORTS_DIR, "reports");
   if (reports.length > 0) {
     tree.push({ name: "reports", path: "reports", type: "directory", children: reports });
   }
 
-  const reviewReports = scanDir(REVIEW_REPORTS_DIR, REVIEW_REPORTS_DIR);
+  const reviewReports = scanDir(REVIEW_REPORTS_DIR, REVIEW_REPORTS_DIR, "review-analysis-reports");
   if (reviewReports.length > 0) {
     tree.push({ name: "review-analysis-reports", path: "review-analysis-reports", type: "directory", children: reviewReports });
   }
 
-  const categoryReports = scanDir(CATEGORY_REPORTS_DIR, CATEGORY_REPORTS_DIR);
+  const categoryReports = scanDir(CATEGORY_REPORTS_DIR, CATEGORY_REPORTS_DIR, "category-reports");
   if (categoryReports.length > 0) {
     tree.push({ name: "category-reports", path: "category-reports", type: "directory", children: categoryReports });
   }
 
-  const keywordReports = scanDir(KEYWORD_REPORTS_DIR, KEYWORD_REPORTS_DIR);
+  const keywordReports = scanDir(KEYWORD_REPORTS_DIR, KEYWORD_REPORTS_DIR, "keyword-reports");
   if (keywordReports.length > 0) {
     tree.push({ name: "keyword-reports", path: "keyword-reports", type: "directory", children: keywordReports });
   }
 
-  const productResearchReports = scanDir(PRODUCT_RESEARCH_REPORTS_DIR, PRODUCT_RESEARCH_REPORTS_DIR);
+  const productResearchReports = scanDir(PRODUCT_RESEARCH_REPORTS_DIR, PRODUCT_RESEARCH_REPORTS_DIR, "product-research-reports");
   if (productResearchReports.length > 0) {
     tree.push({ name: "product-research-reports", path: "product-research-reports", type: "directory", children: productResearchReports });
   }

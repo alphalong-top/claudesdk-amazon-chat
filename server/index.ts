@@ -10,6 +10,7 @@ import { runMigrations } from "./db/migrate.js";
 import { settingsRouter } from "./routes/settings.js";
 import { conversationsRouter } from "./routes/conversations.js";
 import { chatRouter } from "./agent-ui/chat-route.js";
+import { artifactsRouter } from "./routes/artifacts.js";
 import path from "path";
 import { fileURLToPath } from "url";
 import fs from "fs";
@@ -188,6 +189,7 @@ app.get("/api/health", (_req, res) => {
 app.use("/api/settings", settingsRouter);
 app.use("/api/conversations", conversationsRouter);
 app.use("/api/chat", chatRouter);
+app.use("/api/artifacts", artifactsRouter);
 
 app.get("/api/files", (_req, res) => {
   const files = fs.readdirSync(UPLOAD_DIR).map((name) => {

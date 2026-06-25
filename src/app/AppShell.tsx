@@ -111,11 +111,7 @@ export function AppShell() {
   }
 
   function openReport(path: string) {
-    if (path.toLowerCase().endsWith(".md")) {
-      window.open(`/?report=${encodeURIComponent(path)}`, "_blank", "noopener,noreferrer");
-      return;
-    }
-    window.open(`/${path}`, "_blank", "noopener,noreferrer");
+    window.open(`/?workspace=reports&open=${encodeURIComponent(path)}`, "_blank", "noopener,noreferrer");
   }
 
   return (

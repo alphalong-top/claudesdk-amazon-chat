@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { AppShell } from "./app/AppShell";
+import { ReportWorkspace } from "./features/reports/ReportWorkspace";
 import "./styles/theme.css";
 
 function MarkdownReportReader({ path }: { path: string }) {
@@ -49,7 +50,10 @@ function MarkdownReportReader({ path }: { path: string }) {
 }
 
 export default function App() {
-  const reportPath = new URLSearchParams(window.location.search).get("report");
+  const params = new URLSearchParams(window.location.search);
+  const reportPath = params.get("report");
+  const workspace = params.get("workspace");
+  if (workspace === "reports") return <ReportWorkspace />;
   if (reportPath) return <MarkdownReportReader path={reportPath} />;
   return <AppShell />;
 }

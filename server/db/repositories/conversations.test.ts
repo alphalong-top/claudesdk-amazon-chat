@@ -1,5 +1,6 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
+import { runMigrations } from "../migrate.js";
 import {
   appendMessage,
   archiveConversation,
@@ -9,6 +10,8 @@ import {
   listConversations,
   renameConversation,
 } from "./conversations.js";
+
+runMigrations();
 
 test("conversation can be created, restored, renamed, archived, and deleted", () => {
   const created = createConversation({ title: "Helium tanks" });

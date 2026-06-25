@@ -25,6 +25,8 @@ export function AppShell() {
   const [reports, setReports] = useState<ReportFile[]>([]);
   const [toolEvents, setToolEvents] = useState<ToolEventData[]>([]);
   const [runStatus, setRunStatus] = useState<RunStatusData | null>(null);
+  const [pendingConversationActionId, setPendingConversationActionId] = useState<string | null>(null);
+  const [conversationError, setConversationError] = useState<string | null>(null);
 
   const transport = useMemo(
     () =>
@@ -76,11 +78,19 @@ export function AppShell() {
   }, [refreshConversations, refreshReports]);
 
   async function selectConversation(id: string) {
-    const detail = await getConversation(id);
-    setActiveConversationId(id);
-    setToolEvents([]);
-    setRunStatus(null);
-    chat.setMessages(persistedMessagesToUi(detail.messages));
+    setPendingConversationActionId(id);
+    setConversationError(null);
+    try {
+      const detail = await getConversation(id);
+      setActiveConversationId(id);
+      setToolEvents([]);
+      setRunStatus(null);
+      chat.setMessages(persistedMessagesToUi(detail.messages));
+    } catch {
+      setConversationError("会话加载失败，请刷新后重试。");
+    } finally {
+      setPendingConversationActionId(null);
+    }
   }
 
   async function startConversation() {
@@ -96,31 +106,55 @@ export function AppShell() {
     const deleteArtifacts = window.confirm("是否同时删除这个会话关联的报告文件？确定会删除报告文件，取消则仅删除会话。");
     const confirmed = window.confirm(deleteConversationLabel(deleteArtifacts));
     if (!confirmed) return;
-    await deleteConversation(id, deleteArtifacts);
-    if (activeConversationId === id) {
-      setActiveConversationId(null);
-      chat.setMessages([]);
-      setToolEvents([]);
-      setRunStatus(null);
+    setPendingConversationActionId(id);
+    setConversationError(null);
+    try {
+      await deleteConversation(id, deleteArtifacts);
+      if (activeConversationId === id) {
+        setActiveConversationId(null);
+        chat.setMessages([]);
+        setToolEvents([]);
+        setRunStatus(null);
+      }
+      await refreshConversations();
+    } catch {
+      setConversationError("删除会话失败，请刷新后重试。");
+    } finally {
+      setPendingConversationActionId(null);
     }
-    await refreshConversations();
   }
 
   async function renameCurrentConversation(id: string) {
     const item = conversations.find((conversation) => conversation.id === id);
     const title = window.prompt("新的会话名称", item?.title || "");
     if (!title?.trim()) return;
-    await renameConversation(id, title.trim());
-    await refreshConversations();
+    setPendingConversationActionId(id);
+    setConversationError(null);
+    try {
+      await renameConversation(id, title.trim());
+      await refreshConversations();
+    } catch {
+      setConversationError("重命名失败，请刷新后重试。");
+    } finally {
+      setPendingConversationActionId(null);
+    }
   }
 
   async function archiveCurrentConversation(id: string) {
-    await archiveConversation(id);
-    if (activeConversationId === id) {
-      setActiveConversationId(null);
-      chat.setMessages([]);
+    setPendingConversationActionId(id);
+    setConversationError(null);
+    try {
+      await archiveConversation(id);
+      if (activeConversationId === id) {
+        setActiveConversationId(null);
+        chat.setMessages([]);
+      }
+      await refreshConversations();
+    } catch {
+      setConversationError("归档失败，请刷新后重试。");
+    } finally {
+      setPendingConversationActionId(null);
     }
-    await refreshConversations();
   }
 
   async function send(text: string) {
@@ -141,8 +175,10 @@ export function AppShell() {
         onDelete={removeConversation}
         onRename={renameCurrentConversation}
         onArchive={archiveCurrentConversation}
+        pendingActionId={pendingConversationActionId}
       />
       <div className="workbench-grid">
+        {conversationError ? <div className="floating-error">{conversationError}</div> : null}
         <ChatWorkspace messages={chat.messages} status={chat.status} onSend={send} onStop={chat.stop} />
         <div className="right-rail">
           <ToolTimeline runStatus={runStatus} events={toolEvents} />

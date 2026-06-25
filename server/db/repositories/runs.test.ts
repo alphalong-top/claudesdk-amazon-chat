@@ -1,6 +1,7 @@
 import { strict as assert } from "node:assert";
 import crypto from "node:crypto";
 import { test } from "node:test";
+import { runMigrations } from "../migrate.js";
 import { createConversation } from "./conversations.js";
 import {
   createRun,
@@ -9,6 +10,8 @@ import {
   finishToolEvent,
   listToolEvents,
 } from "./runs.js";
+
+runMigrations();
 
 test("run and tool events can be created and finished", () => {
   const conversation = createConversation({ title: "Run persistence" });

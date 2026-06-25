@@ -19,8 +19,10 @@ __pycache__/
 /amazonchat.db
 /amazonchat.db-shm
 /amazonchat.db-wal
+/amazonchat.db.backup-*
 
 # Runtime output
+/.tmp
 /uploads
 /reports
 /review-analysis-reports

@@ -170,8 +170,8 @@ a.secondary-button {
 
 .conversation-item {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
   border: 1px solid transparent;
   border-radius: 8px;
 }
@@ -205,26 +205,53 @@ a.secondary-button {
   color: var(--muted);
 }
 
-.icon-action {
-  width: 24px;
-  height: 24px;
+.text-action {
+  min-width: 38px;
+  height: 26px;
   border: 0;
   border-radius: 6px;
   background: transparent;
   color: var(--muted);
-  font-size: 18px;
+  padding: 0 6px;
+  font-size: 12px;
+  font-weight: 800;
 }
 
-.icon-action:hover {
+.text-action:hover {
   background: #f0e6dc;
+  color: var(--ink);
+}
+
+.text-action.danger:hover {
   color: var(--danger);
+}
+
+.text-action:disabled,
+.conversation-item > button:first-child:disabled {
+  cursor: wait;
+  opacity: 0.55;
 }
 
 .conversation-actions {
   display: flex;
   align-items: center;
   gap: 2px;
-  padding-right: 4px;
+  padding: 0 8px 8px;
+}
+
+.floating-error {
+  position: fixed;
+  left: 300px;
+  top: 18px;
+  z-index: 20;
+  border: 1px solid rgba(180, 35, 24, 0.24);
+  border-radius: 8px;
+  background: #fff4f2;
+  color: var(--danger);
+  padding: 9px 12px;
+  font-size: 13px;
+  font-weight: 800;
+  box-shadow: 0 10px 26px rgba(54, 50, 42, 0.12);
 }
 
 .workbench-grid {

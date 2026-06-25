@@ -14,7 +14,8 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx server/db/migrate.ts",
     "db:studio": "drizzle-kit studio",
-    "test:unit": "tsx --test server/**/*.test.ts src/**/*.test.ts src/**/*.test.tsx"
+    "test:unit": "tsx --test server/**/*.test.ts src/**/*.test.ts src/**/*.test.tsx",
+    "verify:workbench-ui": "node scripts/verify-workbench-ui.mjs"
   },
   "dependencies": {
     "@ai-sdk/react": "^3.0.211",
@@ -38,6 +39,7 @@
     "remark-gfm": "^4.0.1"
   },
   "devDependencies": {
+    "@playwright/test": "^1.61.1",
     "@tailwindcss/vite": "^4.0.0",
     "@types/better-sqlite3": "^7.6.13",
     "@types/express": "^5.0.0",

@@ -23,6 +23,7 @@ __pycache__/
 
 # Runtime output
 /.tmp
+/tmp
 /uploads
 /reports
 /review-analysis-reports

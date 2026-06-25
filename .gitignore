@@ -16,6 +16,9 @@ __pycache__/
 # Build output
 /dist
 /cloudflare/.wrangler
+/amazonchat.db
+/amazonchat.db-shm
+/amazonchat.db-wal
 
 # Runtime output
 /uploads

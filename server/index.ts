@@ -6,11 +6,15 @@ import { AgentSession } from "./agent-client.js";
 import { getAgentRuntimeHealth } from "./agents/provider.js";
 import type { AgentMessage } from "./agents/types.js";
 import { fileLog } from "./logger.js";
+import { runMigrations } from "./db/migrate.js";
+import { settingsRouter } from "./routes/settings.js";
 import path from "path";
 import { fileURLToPath } from "url";
 import fs from "fs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+runMigrations();
 
 interface ClientWS extends WebSocket {
   isAlive: boolean;
@@ -178,6 +182,8 @@ app.get("/api/sessions", (_req, res) => res.json([...sessions.keys()]));
 app.get("/api/health", (_req, res) => {
   res.json({ status: "ok", sessions: sessions.size, env: getAgentRuntimeHealth() });
 });
+
+app.use("/api/settings", settingsRouter);
 
 app.get("/api/files", (_req, res) => {
   const files = fs.readdirSync(UPLOAD_DIR).map((name) => {

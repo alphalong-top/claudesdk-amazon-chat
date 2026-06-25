@@ -23,10 +23,47 @@ description: "对亚马逊商品评论进行深度分析，自动识别产品痛
 review-analysis-reports/
 └── {ASIN}_{站点}_{YYYYMMDD}/
     ├── report.md                              # 完整分析报告（Markdown）
+    ├── evidence.json                          # 报告工作台证据链索引
     └── data/                                  # 原始数据和分析结果
         ├── raw_product_sse.txt                # 原始产品详情SSE响应
         ├── raw_reviews_sse.txt                # 原始评论SSE响应
         └── negative_reviews_analysis.json     # 差评分析结构化数据
+```
+
+## 证据与口径要求
+
+所有新生成的 `report.md` 必须包含 `## 证据与口径` 章节，并明确区分：
+
+| 口径 | 内容 | 来源入口 |
+|------|------|----------|
+| 数据源 | Sorftime 返回的产品详情、评论原文、评分、评论时间 | `data/raw_product_sse.txt`、`data/raw_reviews_sse.txt` |
+| 脚本统计 | 评论样本数、差评数、痛点数量、占比、严重程度分布 | `data/negative_reviews_analysis.json` |
+| AI 判断 | VOC 总结、根源分析、产品改进建议、客服回复模板、最终优先级 | `report.md`、`evidence.json` |
+
+必须在报告目录写入 `evidence.json`，结构为：
+
+```json
+{
+  "claims": [
+    {
+      "id": "review-negative-sample-size",
+      "text": "分析样本为 42 条差评",
+      "kind": "computed_metric",
+      "sourceFilePath": "data/negative_reviews_analysis.json",
+      "jsonPath": "$.summary.negative_review_count",
+      "rowSelector": {},
+      "quote": "negative_review_count: 42"
+    }
+  ]
+}
+```
+
+`kind` 只能使用 `source_data`、`computed_metric`、`agent_judgment`。VOC 总结、痛点根源、改进建议和客服模板属于 `agent_judgment`，除非 Sorftime 原始字段中已有同等结论。前端报告工作台会读取 `evidence.json`，让用户点击证据链跳到源评论或分析 JSON。
+
+生成 `data/negative_reviews_analysis.json` 后运行：
+
+```bash
+python3 .agents/skills/review-analysis/scripts/evidence_manifest.py "$REPORT_DIR"
 ```
 
 ## 触发条件

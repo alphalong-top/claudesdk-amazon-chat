@@ -30,6 +30,7 @@ from workflow import KeywordResearchWorkflow
 from csv_generator import generate_csv_files
 from generate_markdown_report import generate_markdown_report
 from generate_html_dashboard import generate_html_dashboard
+from evidence_manifest import write_evidence_manifest
 
 
 def list_available_reports(base_dir=None):
@@ -276,6 +277,19 @@ def main():
         workflow.product_info
     )
     print(f"✓ 仪表板已生成：{dashboard_file}")
+
+    print("\n生成 evidence.json...")
+    if write_evidence_manifest(
+        workflow.output_dir,
+        workflow.asin,
+        workflow.site,
+        workflow.all_keywords,
+        workflow.categorized_keywords,
+        workflow.product_info,
+    ):
+        print("✓ evidence.json 已生成")
+    else:
+        print("○ evidence.json 未生成：缺少可标注的关键词或分类数据")
 
     print("\n" + "="*60)
     print("✓ 所有报告生成完成!")

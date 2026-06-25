@@ -109,10 +109,22 @@ def build_report_content(asin: str, site: str, keywords: list,
 
 ---
 
+## 证据与口径
+
+| 结论类型 | 报告内容 | 来源入口 |
+|----------|----------|----------|
+| 数据源 | 原始关键词、搜索量、CPC、产品上下文 | `keywords_raw.json`、`product_info.json` |
+| 脚本统计 | 词库规模、总搜索量、平均 CPC、分类数量和占比 | `report.md` 统计表、`keywords.csv` |
+| AI 判断 | 8 维关键词分类、否定词策略、广告投放策略建议 | `categorized_result.json`、`evidence.json` |
+
+> 前端报告工作台会读取 `evidence.json`。点击证据链可以跳到对应源文件和 JSON path。
+
+---
+
 ## 分类统计
 
-| 分类 | 数量 | 占比 | 总搜索量 | 平均搜索量 | 应用策略 |
-|------|------|------|----------|-----------|----------|
+| 分类 | 数量 | 占比 | 总搜索量 | 平均搜索量 | 应用策略 | 口径 |
+|------|------|------|----------|-----------|----------|------|
 """
 
     # 分类统计表格
@@ -126,7 +138,7 @@ def build_report_content(asin: str, site: str, keywords: list,
         cat_name = get_category_display_name(cat)
         strategy = get_application_strategy(cat)
 
-        content += f"| **{cat_name}** | {cat_stat['count']:,} | {cat_stat['percentage']}% | {cat_stat['total_search_volume']:,} | {cat_stat['avg_search_volume']:,} | {strategy} |\n"
+        content += f"| **{cat_name}** | {cat_stat['count']:,} | {cat_stat['percentage']}% | {cat_stat['total_search_volume']:,} | {cat_stat['avg_search_volume']:,} | {strategy} | AI 判断 + 脚本统计 |\n"
 
     content += f"""
 

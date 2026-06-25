@@ -213,12 +213,27 @@ curl -s -X POST "https://mcp.sorftime.com?key={API_KEY}" \
 keyword-reports/
 └── {ASIN}_{Site}_{YYYYMMDD}/
     ├── report.md                    # Markdown 分析报告
+    ├── evidence.json                # 报告工作台证据链索引
     ├── keywords.csv                 # 完整关键词词库（分类后）
+    ├── keywords_raw.json            # Sorftime 原始关键词数据
+    ├── product_info.json            # 产品上下文（如可获取）
     ├── negative_words.txt           # 否定词清单
     ├── brand_words.txt              # 品牌词清单
     ├── categorized_summary.json     # 分类统计
     └── dashboard.html               # HTML 可视化仪表板
 ```
+
+#### 证据与口径要求
+
+`report.md` 必须包含 `## 证据与口径` 章节，并在结论中区分：
+
+| 口径 | 含义 | 来源入口 |
+|------|------|----------|
+| 数据源 | Sorftime 返回的关键词、搜索量、CPC、产品上下文 | `keywords_raw.json`、`product_info.json` |
+| 脚本统计 | 词库规模、总搜索量、平均 CPC、分类数量和占比 | `keywords.csv`、报告统计表 |
+| AI 判断 | 8 维关键词分类、否定词策略、广告投放策略 | `categorized_result.json`、`evidence.json` |
+
+工作流和 `regenerate_reports.py` 会自动生成 `evidence.json`。前端报告工作台会读取该文件，让用户点击证据链跳到对应源文件和 JSON path。
 
 #### keywords.csv 格式
 

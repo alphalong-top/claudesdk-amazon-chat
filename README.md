@@ -27,6 +27,8 @@ Codex backend (default) / Claude Agent SDK backend (compatibility)
 - **报告工作台**：将 `reports/`、`review-analysis-reports/`、`category-reports/`、`keyword-reports/`、`product-research-reports/` 聚合成“调研产物包”，支持 Markdown/HTML/JSON/CSV 查看。报告从主工作台内覆盖层打开，关闭后回到原聊天界面。
 - **证据链标注**：报告页区分 `数据源`、`脚本统计`、`AI 判断`。存在 `evidence.json` 时，结论可点击跳转到源数据；历史报告没有结构化证据时会明确提示无法逐条追源。
 
+新报告应包含 `## 证据与口径` 和 `evidence.json`。`product-research`、`category-selection`、`keyword-research` 会在本地脚本中自动写入 evidence；`review-analysis` 和 `amazon-analyse` 提供 `scripts/evidence_manifest.py`，生成结构化数据后运行该脚本落盘证据链。
+
 ## 命令
 
 | 功能 | 命令 |

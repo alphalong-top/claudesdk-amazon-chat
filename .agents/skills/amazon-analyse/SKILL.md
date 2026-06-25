@@ -194,6 +194,20 @@ analysis_{ASIN}_{站点}_{日期}.md
 项目目录/reports/
 ```
 
+**推荐目录结构**：
+```
+reports/
+└── analysis_{ASIN}_{站点}_{YYYYMMDD}/
+    ├── report.md                 # Markdown 分析报告
+    ├── evidence.json             # 报告工作台证据链索引
+    └── data/
+        ├── product_detail.json
+        ├── product_reviews.json
+        ├── product_traffic_terms.json
+        ├── competitor_product_keywords.json
+        └── product_trend.json
+```
+
 **保存命令**：
 ```bash
 # 1. 先检查/创建 reports 目录
@@ -222,6 +236,14 @@ Write $FILENAME
 - 亚马逊站点: [站点]
 - 分析时间: [时间]
 - 数据来源: Sorftime MCP
+
+## 证据与口径
+
+| 口径 | 内容 | 来源入口 |
+|------|------|----------|
+| 数据源 | 产品详情、评论原文、流量词、竞品关键词、历史趋势 | `data/*.json` |
+| 脚本统计 | 样本数、评论星级分布、关键词数量、趋势统计 | 结构化统计 JSON 或报告统计表 |
+| AI 判断 | 文案构建逻辑、用户动机总结、竞争策略、市场机会、反击建议 | `report.md`、`evidence.json` |
 
 ## 第一部分：产品基础数据
 ### 核心指标
@@ -303,6 +325,34 @@ Write $FILENAME
 
 ### Listing优化建议
 - [建议]
+```
+
+#### evidence.json 要求
+
+如果保存为单个 Markdown 文件，也必须在同级目录生成 `evidence.json`。每条关键结论必须标注：
+
+```json
+{
+  "claims": [
+    {
+      "id": "listing-traffic-keywords",
+      "text": "核心流量词来自 Sorftime product_traffic_terms",
+      "kind": "source_data",
+      "sourceFilePath": "data/product_traffic_terms.json",
+      "jsonPath": "$",
+      "rowSelector": {},
+      "quote": ""
+    }
+  ]
+}
+```
+
+`kind` 只能使用 `source_data`、`computed_metric`、`agent_judgment`。文案构建逻辑、市场机会、用户购买动机、竞品反击建议均属于 `agent_judgment`；评论数、评分、价格、排名等 Sorftime 原始字段才是 `source_data`；样本数、占比、关键词数量等二次统计是 `computed_metric`。前端报告工作台会读取 `evidence.json`，让用户点击证据链跳到对应源数据。
+
+保存 `data/*.json` 后运行：
+
+```bash
+python3 .agents/skills/amazon-analyse/scripts/evidence_manifest.py "$REPORT_DIR"
 ```
 
 ---

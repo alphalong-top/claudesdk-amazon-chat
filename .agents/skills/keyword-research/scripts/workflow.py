@@ -25,6 +25,7 @@ from keyword_collector import KeywordCollector
 from csv_generator import generate_csv_files
 from generate_markdown_report import generate_markdown_report
 from generate_html_dashboard import generate_html_dashboard
+from evidence_manifest import write_evidence_manifest
 
 
 def get_project_root():
@@ -667,6 +668,23 @@ ASIN: {self.asin}
             with open(data_file, 'w', encoding='utf-8') as f:
                 json.dump(self.all_keywords, f, ensure_ascii=False, indent=2)
             print(f"    ✓ keywords_raw.json")
+
+            # 保存产品上下文，供证据链从报告结论跳回源信息
+            if self.product_info:
+                product_info_file = os.path.join(self.output_dir, 'product_info.json')
+                with open(product_info_file, 'w', encoding='utf-8') as f:
+                    json.dump(self.product_info, f, ensure_ascii=False, indent=2)
+                print(f"    ✓ product_info.json")
+
+            if write_evidence_manifest(
+                self.output_dir,
+                self.asin,
+                self.site,
+                self.all_keywords,
+                self.categorized_keywords,
+                self.product_info
+            ):
+                print(f"    ✓ evidence.json")
 
             return True
 

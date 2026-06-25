@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   getSettings,
+  deleteSecret,
   saveProviderSettings,
   saveSorftimeSettings,
   testProviderSettings,
@@ -70,6 +71,24 @@ export function SettingsPage() {
     setStatus(result.message);
   }
 
+  async function removeProviderKey() {
+    await deleteSecret("provider_api_key");
+    setSettings((previous) => previous ? {
+      ...previous,
+      secrets: { ...previous.secrets, providerApiKey: { hasSecret: false, preview: null } },
+    } : previous);
+    setStatus("AI Provider 密钥已移除");
+  }
+
+  async function removeSorftimeKey() {
+    await deleteSecret("sorftime_mcp_key");
+    setSettings((previous) => previous ? {
+      ...previous,
+      secrets: { ...previous.secrets, sorftimeMcpKey: { hasSecret: false, preview: null } },
+    } : previous);
+    setStatus("Sorftime MCP 密钥已移除");
+  }
+
   return (
     <main className="settings-page">
       <header className="artifact-header">
@@ -107,6 +126,7 @@ export function SettingsPage() {
           </label>
           <div className="settings-actions">
             <button type="button" className="secondary-button" onClick={testProvider}>测试</button>
+            <button type="button" className="secondary-button" onClick={removeProviderKey} disabled={!settings?.secrets.providerApiKey.hasSecret}>移除密钥</button>
             <button type="submit" className="primary-button">保存 AI 配置</button>
           </div>
         </form>
@@ -127,6 +147,7 @@ export function SettingsPage() {
           </div>
           <div className="settings-actions">
             <button type="button" className="secondary-button" onClick={testSorftime}>测试</button>
+            <button type="button" className="secondary-button" onClick={removeSorftimeKey} disabled={!settings?.secrets.sorftimeMcpKey.hasSecret}>移除密钥</button>
             <button type="submit" className="primary-button">保存 Sorftime 配置</button>
           </div>
         </form>

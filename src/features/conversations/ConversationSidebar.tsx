@@ -10,12 +10,16 @@ export function ConversationSidebar({
   onSelect,
   onCreate,
   onDelete,
+  onRename,
+  onArchive,
 }: {
   conversations: ConversationListItem[];
   activeId: string | null;
   onSelect: (id: string) => void;
   onCreate: () => void;
   onDelete: (id: string) => void;
+  onRename: (id: string) => void;
+  onArchive: (id: string) => void;
 }) {
   return (
     <aside className="conversation-sidebar">
@@ -42,7 +46,11 @@ export function ConversationSidebar({
                 <span>{item.title}</span>
                 <small>{timeLabel(item.updatedAt)}</small>
               </button>
-              <button type="button" className="icon-action" title="删除会话" onClick={() => onDelete(item.id)}>×</button>
+              <div className="conversation-actions">
+                <button type="button" className="icon-action" title="重命名" onClick={() => onRename(item.id)}>↵</button>
+                <button type="button" className="icon-action" title="归档" onClick={() => onArchive(item.id)}>−</button>
+                <button type="button" className="icon-action" title="删除会话" onClick={() => onDelete(item.id)}>×</button>
+              </div>
             </div>
           ))
         )}

@@ -191,6 +191,10 @@ export function deleteArtifactsNotIn(rootDirs: string[], mainPaths: string[]): v
     .run();
 }
 
+export function deleteArtifactsForConversation(conversationId: string): void {
+  db.delete(artifacts).where(eq(artifacts.conversationId, conversationId)).run();
+}
+
 export function getArtifact(id: string): ArtifactDto | null {
   const row = db.select().from(artifacts).where(eq(artifacts.id, id)).get();
   return row ? toArtifactDto(row) : null;

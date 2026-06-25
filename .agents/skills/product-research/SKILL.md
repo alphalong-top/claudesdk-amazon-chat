@@ -96,7 +96,8 @@ python scripts/run_analysis.py "keyword" US --final
 1. ✅ 验证分析数据完整性
 2. ✅ 更新 data.json
 3. ✅ 生成完整版 Dashboard（含决策评分、VOC 等）
-4. ✅ 如果数据不完整，会提示缺失的字段
+4. ⚠️ 检查 evidence.json；若 VOC、壁垒、决策评分等 AI/计算结论缺少证据链，会输出警告
+5. ✅ 如果数据不完整，会提示缺失的字段
 
 ### 数据完整性检查
 
@@ -334,7 +335,34 @@ keywords = client.get_keyword_detail("US", "bluetooth speaker")
 **预估月销潜力**：XX-XX 件
 ```
 
-### Step 6: 报告输出
+### Step 6: 证据链输出
+
+最终报告必须生成 `evidence.json`，用于前端把结论跳转到源数据。所有 VOC 总结、壁垒评估、决策评分、最终建议都必须写入 `claims`。
+
+```json
+{
+  "claims": [
+    {
+      "id": "decision-overall-score",
+      "text": "综合评分 62，建议谨慎进入",
+      "kind": "agent_judgment",
+      "sourceFilePath": "data.json",
+      "jsonPath": "$.decision.overall_score",
+      "quote": "overall_score: 62"
+    }
+  ]
+}
+```
+
+`kind` 只能使用：
+
+- `source_data`：Sorftime MCP 原始字段或源文件直接提供的数据
+- `computed_metric`：脚本或智能体基于源数据计算的指标
+- `agent_judgment`：VOC 总结、壁垒判断、评分解释、决策建议等智能体判断
+
+不要把 AI 判断描述为 Sorftime 提供的原始字段。
+
+### Step 7: 报告输出
 
 **输出文件**：
 

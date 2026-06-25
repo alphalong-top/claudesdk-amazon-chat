@@ -41,6 +41,21 @@ export async function getConversation(id: string): Promise<ConversationDetail> {
   return res.json();
 }
 
+export async function renameConversation(id: string, title: string): Promise<ConversationListItem> {
+  const res = await fetch(`/api/conversations/${id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ title }),
+  });
+  if (!res.ok) throw new Error("Failed to rename conversation");
+  return res.json();
+}
+
+export async function archiveConversation(id: string): Promise<void> {
+  const res = await fetch(`/api/conversations/${id}/archive`, { method: "POST" });
+  if (!res.ok) throw new Error("Failed to archive conversation");
+}
+
 export async function deleteConversation(id: string, deleteArtifacts = false): Promise<void> {
   const res = await fetch(`/api/conversations/${id}?deleteArtifacts=${deleteArtifacts ? "true" : "false"}`, {
     method: "DELETE",

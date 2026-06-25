@@ -7,6 +7,7 @@ import {
   listConversations,
   renameConversation,
 } from "../db/repositories/conversations.js";
+import { deleteArtifactsForConversation } from "../db/repositories/artifacts.js";
 
 export const conversationsRouter = express.Router();
 
@@ -34,6 +35,7 @@ conversationsRouter.post("/:id/archive", (req, res) => {
 });
 
 conversationsRouter.delete("/:id", (req, res) => {
+  if (req.query.deleteArtifacts === "true") deleteArtifactsForConversation(req.params.id);
   deleteConversation(req.params.id);
   res.json({ ok: true, deleteArtifacts: req.query.deleteArtifacts === "true" });
 });

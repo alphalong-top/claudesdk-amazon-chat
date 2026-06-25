@@ -170,7 +170,7 @@ a.secondary-button {
 
 .conversation-item {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 28px;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   border: 1px solid transparent;
   border-radius: 8px;
@@ -218,6 +218,13 @@ a.secondary-button {
 .icon-action:hover {
   background: #f0e6dc;
   color: var(--danger);
+}
+
+.conversation-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-right: 4px;
 }
 
 .workbench-grid {

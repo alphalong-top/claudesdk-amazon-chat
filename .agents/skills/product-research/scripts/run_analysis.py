@@ -428,6 +428,35 @@ def render_dashboard_html(output_dir, check_complete=False):
         return False
 
 
+def validate_evidence_manifest(output_dir, data=None):
+    """Warn when final AI/computed conclusions lack structured evidence links."""
+    evidence_path = os.path.join(output_dir, 'evidence.json')
+    if os.path.exists(evidence_path):
+        try:
+            with open(evidence_path, 'r', encoding='utf-8') as f:
+                evidence = json.load(f)
+            claims = evidence.get('claims', [])
+            if isinstance(claims, list) and claims:
+                print(f"  ✓ evidence.json 已包含 {len(claims)} 条证据链")
+                return True
+        except Exception as e:
+            print(f"  ⚠ evidence.json 解析失败: {e}")
+
+    data = data or {}
+    judgment_fields = [
+        ('decision', data.get('decision')),
+        ('voc_analysis', data.get('voc_analysis')),
+        ('barriers', data.get('barriers')),
+    ]
+    missing = [name for name, value in judgment_fields if value]
+    if missing:
+        print(f"  ⚠ 缺少 evidence.json，以下 AI/计算结论无法在前端形成证据链: {', '.join(missing)}")
+        print(f"  ℹ️ 请生成 evidence.json.claims，标注 claimKind=agent_judgment/computed_metric/source_data 和 sourceFilePath/jsonPath")
+        return False
+
+    return True
+
+
 def generate_report(keyword, site, output_dir, raw_dir, check_complete=False):
     """
     生成分析报告（Markdown + Dashboard）
@@ -524,6 +553,8 @@ def main():
             print(f"     4. 决策评估（五维评分）")
             print(f"  ℹ️ 分析完成后，再次运行此命令")
             return 1
+
+        validate_evidence_manifest(output_dir, data)
 
         print(f"  ✓ 数据完整，生成最终版 Dashboard")
 

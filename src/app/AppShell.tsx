@@ -6,7 +6,7 @@ import { ToolTimeline } from "../features/chat/ToolTimeline";
 import { ConversationSidebar } from "../features/conversations/ConversationSidebar";
 import { deleteConversationLabel } from "../features/conversations/conversationActions";
 import { ReportRail } from "../features/reports/ReportRail";
-import { createConversation, deleteConversation, getConversation, listConversations, type ConversationListItem } from "../api/conversations";
+import { archiveConversation, createConversation, deleteConversation, getConversation, listConversations, renameConversation, type ConversationListItem } from "../api/conversations";
 import { listReportFiles } from "../api/reports";
 import type { ReportFile } from "../types";
 import type { RunStatusData, ToolEventData, WorkbenchMessage } from "../types/workbench";
@@ -106,6 +106,23 @@ export function AppShell() {
     await refreshConversations();
   }
 
+  async function renameCurrentConversation(id: string) {
+    const item = conversations.find((conversation) => conversation.id === id);
+    const title = window.prompt("新的会话名称", item?.title || "");
+    if (!title?.trim()) return;
+    await renameConversation(id, title.trim());
+    await refreshConversations();
+  }
+
+  async function archiveCurrentConversation(id: string) {
+    await archiveConversation(id);
+    if (activeConversationId === id) {
+      setActiveConversationId(null);
+      chat.setMessages([]);
+    }
+    await refreshConversations();
+  }
+
   async function send(text: string) {
     await chat.sendMessage({ text });
   }
@@ -122,6 +139,8 @@ export function AppShell() {
         onSelect={selectConversation}
         onCreate={startConversation}
         onDelete={removeConversation}
+        onRename={renameCurrentConversation}
+        onArchive={archiveCurrentConversation}
       />
       <div className="workbench-grid">
         <ChatWorkspace messages={chat.messages} status={chat.status} onSend={send} onStop={chat.stop} />

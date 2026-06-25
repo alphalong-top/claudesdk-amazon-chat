@@ -72,3 +72,8 @@ export async function testSorftimeSettings(): Promise<{ ok: boolean; message: st
   if (!res.ok) throw new Error("Failed to test Sorftime settings");
   return res.json();
 }
+
+export async function deleteSecret(key: "provider_api_key" | "sorftime_mcp_key"): Promise<void> {
+  const res = await fetch(`/api/settings/secrets/${key}`, { method: "DELETE" });
+  if (!res.ok) throw new Error("Failed to delete secret");
+}

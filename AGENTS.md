@@ -24,7 +24,7 @@ Supported sites: `US`, `GB`, `DE`, `FR`, `IN`, `CA`, `JP`, `ES`, `IT`, `MX`, `AE
 
 Sorftime MCP is the market data source. Do not invent market data when the MCP endpoint is unavailable.
 
-For Web chat, Sorftime MCP must come from the database-backed System Settings secret. If it is missing, `/api/chat` must stop and prompt the browser user to configure it.
+For Web chat, Sorftime MCP must come from the database-backed System Settings secret by default. If it is missing, `/api/chat` must stop and prompt the browser user to configure it unless server fallback is explicitly enabled.
 
 For direct Codex runs launched inside this project and CLI skill fallback workflows, use `SORFTIME_MCP_KEY` together with generated `.mcp.json` or `.codex/config.toml`.
 
@@ -32,9 +32,11 @@ For direct Codex runs launched inside this project and CLI skill fallback workfl
 
 Provider and Sorftime MCP credentials may be saved from the System Settings page. Stored secrets are encrypted in SQLite and the frontend must only receive `hasSecret` and masked previews. Never print or return stored secret values.
 
-Web chat must use the provider API key saved from the frontend settings page. Do not let `/api/chat` fall back to `.env`, server-side Codex login, `OPENAI_API_KEY`, `CODEX_API_KEY`, or `ANTHROPIC_API_KEY`.
+Web chat must use the provider API key saved from the frontend settings page by default. Do not let `/api/chat` fall back to `.env`, server-side Codex login, `OPENAI_API_KEY`, `CODEX_API_KEY`, or `ANTHROPIC_API_KEY` unless `WEB_CHAT_ALLOW_SERVER_CONFIG_FALLBACK=true` or `WEB_CHAT_ALLOW_SERVER_AI_FALLBACK=true`.
 
-Web chat must also use the Sorftime MCP key saved from the frontend settings page. Do not let `/api/chat` fall back to `.env`, `SORFTIME_MCP_KEY`, `.mcp.json`, or `.codex/config.toml` when the browser user has not configured it.
+Web chat must also use the Sorftime MCP key saved from the frontend settings page by default. Do not let `/api/chat` fall back to `.env`, `SORFTIME_MCP_KEY`, `.mcp.json`, or `.codex/config.toml` when the browser user has not configured it unless `WEB_CHAT_ALLOW_SERVER_CONFIG_FALLBACK=true` or `WEB_CHAT_ALLOW_SERVER_MCP_FALLBACK=true`.
+
+Server fallback is opt-in and off by default. When enabled, database-backed settings still win; server-side AI/MCP config is only a fallback for missing frontend settings.
 
 The backend `.env` AI configuration is for local Codex runs launched directly inside this project and for operational diagnostics, not for browser users. The local Codex path can use all five project commands through `AGENTS.md` and `.agents/skills/`.
 

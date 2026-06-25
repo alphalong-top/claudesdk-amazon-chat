@@ -76,6 +76,21 @@ test("validateWebChatRuntimeConfig reports both missing frontend secrets togethe
   );
 });
 
+test("validateWebChatRuntimeConfig mentions backend fallback when enabled", () => {
+  assert.equal(
+    validateWebChatRuntimeConfig(
+      {
+        provider: "codex",
+        model: "gpt-5.4",
+      },
+      {
+        allowServerConfigFallback: true,
+      },
+    ),
+    "请先在系统配置中保存前端专用 AI API Key 和 Sorftime MCP Key，或检查后端 WEB_CHAT_ALLOW_SERVER_CONFIG_FALLBACK 对应的服务器 AI/MCP 配置是否齐全。",
+  );
+});
+
 test("validateWebChatRuntimeConfig requires frontend-saved Sorftime MCP key", () => {
   assert.equal(
     validateWebChatRuntimeConfig({

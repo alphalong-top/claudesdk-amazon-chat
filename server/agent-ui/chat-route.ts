@@ -4,7 +4,7 @@ import { createUIMessageStream, pipeUIMessageStreamToResponse, type UIMessage } 
 import { AgentSession } from "../agent-client.js";
 import { appendMessage, createConversation, getConversation, type MessageDto } from "../db/repositories/conversations.js";
 import { createRun, createToolEvent, finishRun, finishRunningToolEvents } from "../db/repositories/runs.js";
-import { getRuntimeConfigForWebChat, type RuntimeConfig } from "../settings/runtime-config.js";
+import { getRuntimeConfigForWebChat, resolveWebChatFallbackOptions, type RuntimeConfig } from "../settings/runtime-config.js";
 import { validateWorkflowCommandText } from "./command-validation.js";
 import { agentToolMessageToData } from "./codex-event-adapter.js";
 import type { ArtifactCreatedData, RunStatusData, ToolEventData } from "./events.js";
@@ -75,7 +75,14 @@ function getConversationId(payload: unknown): string | null {
   return typeof payload.conversationId === "string" ? payload.conversationId : null;
 }
 
-export function validateWebChatRuntimeConfig(runtimeConfig: RuntimeConfig): string | null {
+export function validateWebChatRuntimeConfig(
+  runtimeConfig: RuntimeConfig,
+  options: { allowServerConfigFallback?: boolean } = {},
+): string | null {
+  if (options.allowServerConfigFallback && (!runtimeConfig.providerApiKey || !runtimeConfig.sorftimeMcpKey)) {
+    return "请先在系统配置中保存前端专用 AI API Key 和 Sorftime MCP Key，或检查后端 WEB_CHAT_ALLOW_SERVER_CONFIG_FALLBACK 对应的服务器 AI/MCP 配置是否齐全。";
+  }
+
   if (!runtimeConfig.providerApiKey && !runtimeConfig.sorftimeMcpKey) {
     return "请先在系统配置中保存前端专用 AI API Key 和 Sorftime MCP Key。Web 聊天不会使用服务器 .env、本地 Codex 登录态、.mcp.json 或 .codex/config.toml 作为兜底。";
   }
@@ -111,7 +118,10 @@ chatRouter.post("/", async (req, res) => {
   }
 
   const runtimeConfig = getRuntimeConfigForWebChat();
-  const configError = validateWebChatRuntimeConfig(runtimeConfig);
+  const fallbackOptions = resolveWebChatFallbackOptions(process.env);
+  const configError = validateWebChatRuntimeConfig(runtimeConfig, {
+    allowServerConfigFallback: fallbackOptions.allowEnvProviderFallback || fallbackOptions.allowEnvSorftimeFallback,
+  });
   if (configError) {
     res.status(428).json({ error: configError });
     return;

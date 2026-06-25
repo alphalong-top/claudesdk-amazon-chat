@@ -51,6 +51,8 @@ OPENAI_API_KEY=your-openai-api-key
 CODEX_MODEL=gpt-5.4
 OPENAI_BASE_URL=https://api.openai.com/v1
 SORFTIME_MCP_KEY=your-sorftime-mcp-key
+# 可选：允许 Web 聊天使用后端 AI/MCP 配置兜底，默认关闭。
+# WEB_CHAT_ALLOW_SERVER_CONFIG_FALLBACK=false
 PORT=3005
 ```
 
@@ -77,7 +79,22 @@ PORT=3005
 - 前端聊天专用 AI Provider API Key。
 - 前端聊天专用 Sorftime MCP Key。
 
-Web `/api/chat` 不会使用 `.env`、服务器 Codex 登录态、后端默认 AI key、`.mcp.json` 或 `.codex/config.toml` 作为兜底。缺少 AI key 或 Sorftime MCP key 时，页面会提示用户先打开系统配置。
+默认情况下，Web `/api/chat` 不会使用 `.env`、服务器 Codex 登录态、后端默认 AI key、`.mcp.json` 或 `.codex/config.toml` 作为兜底。缺少 AI key 或 Sorftime MCP key 时，页面会提示用户先打开系统配置。
+
+如果你明确希望浏览器用户共享后端配置，可以在服务端设置：
+
+```env
+WEB_CHAT_ALLOW_SERVER_CONFIG_FALLBACK=true
+```
+
+也可以分开控制：
+
+```env
+WEB_CHAT_ALLOW_SERVER_AI_FALLBACK=true
+WEB_CHAT_ALLOW_SERVER_MCP_FALLBACK=true
+```
+
+打开后，Web chat 会优先用数据库里的前端系统配置；缺失时才回退到服务器 `.env` 的 AI/MCP 配置。MCP fallback 还会尝试读取本地 `.mcp.json` 和 `.codex/config.toml`。这会让所有浏览器用户共享服务器侧额度和数据源权限，生产环境应谨慎开启。
 
 `.env` 中的 AI 配置用于：
 
@@ -171,7 +188,7 @@ amazon-chat/
 ## 使用方法
 
 1. 打开 `https://amz-chat.alphalong.top/`。
-2. 在 `系统配置` 中保存前端聊天专用 AI Provider API Key 和 Sorftime MCP Key；Web 聊天不会使用服务器 `.env`、`.mcp.json` 或 `.codex/config.toml` 兜底。
+2. 在 `系统配置` 中保存前端聊天专用 AI Provider API Key 和 Sorftime MCP Key；除非服务端显式打开 `WEB_CHAT_ALLOW_SERVER_CONFIG_FALLBACK`，Web 聊天不会使用服务器 `.env`、`.mcp.json` 或 `.codex/config.toml` 兜底。
 3. 新建调研会话，输入 `/` 选择工作流，或点击工作流卡片把命令模板填入输入框。
 4. 修改关键词、ASIN、站点等参数后发送，例如 `/review-analysis B000RHMWBQ US`。
 5. 如果斜杆命令参数不正确，页面会直接提示正确用法，不会启动 Agent 或创建运行。
@@ -192,7 +209,7 @@ amazon-chat/
 
 ## 注意事项
 
-- Web 聊天必须先在 `系统配置` 保存 AI Provider API Key 和 Sorftime MCP Key；服务器 `.env`、`.mcp.json`、`.codex/config.toml` 只给本地 Codex/运维使用。
+- Web 聊天默认必须先在 `系统配置` 保存 AI Provider API Key 和 Sorftime MCP Key；服务器 `.env`、`.mcp.json`、`.codex/config.toml` 默认只给本地 Codex/运维使用。只有设置 `WEB_CHAT_ALLOW_SERVER_CONFIG_FALLBACK=true` 后，Web chat 才会在前端配置缺失时使用后端配置兜底。
 - Sorftime MCP 是 Amazon 数据来源；Web 聊天没有前端保存的 Sorftime key 时会提示配置，不会启动调研运行。
 - 数据库中的密钥依赖 `APP_ENCRYPTION_KEY` 解密；更换该值会导致已保存密钥无法解密。
 - `helium tank` 等压缩气体类产品存在危险品、运输、FBA 和 SDS 风险，调研结果不能替代合规审查。

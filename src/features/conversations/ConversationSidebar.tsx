@@ -1,3 +1,4 @@
+import { Archive, Pencil, Trash2 } from "lucide-react";
 import type { ConversationListItem } from "../../api/conversations";
 import { conversationActionLabels } from "./conversationActions";
 
@@ -50,14 +51,35 @@ export function ConversationSidebar({
                 <small>{timeLabel(item.updatedAt)}</small>
               </button>
               <div className="conversation-actions">
-                <button type="button" className="text-action" onClick={() => onRename(item.id)} disabled={pendingActionId === item.id}>
-                  {conversationActionLabels.rename}
+                <button
+                  type="button"
+                  className="icon-action"
+                  aria-label={conversationActionLabels.rename}
+                  data-tooltip={conversationActionLabels.rename}
+                  onClick={() => onRename(item.id)}
+                  disabled={pendingActionId === item.id}
+                >
+                  <Pencil aria-hidden="true" size={15} strokeWidth={2.2} />
                 </button>
-                <button type="button" className="text-action" onClick={() => onArchive(item.id)} disabled={pendingActionId === item.id}>
-                  {conversationActionLabels.archive}
+                <button
+                  type="button"
+                  className="icon-action"
+                  aria-label={conversationActionLabels.archive}
+                  data-tooltip={conversationActionLabels.archive}
+                  onClick={() => onArchive(item.id)}
+                  disabled={pendingActionId === item.id}
+                >
+                  <Archive aria-hidden="true" size={15} strokeWidth={2.2} />
                 </button>
-                <button type="button" className="text-action danger" onClick={() => onDelete(item.id)} disabled={pendingActionId === item.id}>
-                  {conversationActionLabels.delete}
+                <button
+                  type="button"
+                  className="icon-action danger"
+                  aria-label={conversationActionLabels.delete}
+                  data-tooltip={conversationActionLabels.delete}
+                  onClick={() => onDelete(item.id)}
+                  disabled={pendingActionId === item.id}
+                >
+                  <Trash2 aria-hidden="true" size={15} strokeWidth={2.2} />
                 </button>
               </div>
             </div>

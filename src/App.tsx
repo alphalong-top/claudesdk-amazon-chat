@@ -3,6 +3,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { AppShell } from "./app/AppShell";
 import { ReportWorkspace } from "./features/reports/ReportWorkspace";
+import { SettingsPage } from "./features/settings/SettingsPage";
 import "./styles/theme.css";
 
 function MarkdownReportReader({ path }: { path: string }) {
@@ -54,6 +55,7 @@ export default function App() {
   const reportPath = params.get("report");
   const workspace = params.get("workspace");
   if (workspace === "reports") return <ReportWorkspace />;
+  if (workspace === "settings") return <SettingsPage />;
   if (reportPath) return <MarkdownReportReader path={reportPath} />;
   return <AppShell />;
 }

@@ -27,6 +27,8 @@ export function ConversationSidebar({
         </div>
       </div>
       <button type="button" className="new-chat-button" onClick={onCreate}>新建调研</button>
+      <a className="sidebar-link" href="/?workspace=reports">报告工作台</a>
+      <a className="sidebar-link" href="/?workspace=settings">系统配置</a>
       <div className="section-heading sidebar-heading">
         <span>会话</span>
       </div>

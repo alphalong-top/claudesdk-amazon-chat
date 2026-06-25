@@ -105,6 +105,20 @@ button {
   font-weight: 700;
 }
 
+.sidebar-link {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+  padding: 0 12px;
+  color: var(--ink);
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 800;
+}
+
 .new-chat-button,
 .primary-button {
   background: var(--accent);
@@ -824,6 +838,85 @@ a.secondary-button {
   line-height: 1.55;
 }
 
+.settings-page {
+  max-width: 1120px;
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+.settings-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.settings-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--paper);
+  padding: 18px;
+  box-shadow: var(--shadow);
+}
+
+.settings-card label {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.settings-card label span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.settings-card input,
+.settings-card select {
+  min-height: 40px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+  padding: 0 11px;
+  color: var(--ink);
+}
+
+.settings-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.settings-status,
+.settings-copy {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+  padding: 12px;
+}
+
+.settings-status {
+  margin-bottom: 16px;
+  color: var(--accent);
+  font-weight: 800;
+}
+
+.settings-copy strong {
+  display: block;
+  margin-bottom: 5px;
+}
+
+.settings-copy p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
 @media (max-width: 1180px) {
   .report-workspace-page {
     grid-template-columns: 220px minmax(0, 1fr);
@@ -872,6 +965,10 @@ a.secondary-button {
   }
 
   .template-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .settings-grid {
     grid-template-columns: 1fr;
   }
 

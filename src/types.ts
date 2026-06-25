@@ -17,11 +17,3 @@ export interface ReportFile {
   type: "file" | "directory";
   children?: ReportFile[];
 }
-
-export interface WSMessage {
-  type: string;
-  content?: string;
-  toolName?: string;
-  toolInput?: unknown;
-  error?: string;
-}

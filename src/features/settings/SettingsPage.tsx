@@ -1,0 +1,136 @@
+import { useEffect, useMemo, useState } from "react";
+import {
+  getSettings,
+  saveProviderSettings,
+  saveSorftimeSettings,
+  testProviderSettings,
+  testSorftimeSettings,
+  type SettingsPayload,
+} from "../../api/settings";
+
+export function SettingsPage() {
+  const [settings, setSettings] = useState<SettingsPayload | null>(null);
+  const [provider, setProvider] = useState<"codex" | "claude">("codex");
+  const [model, setModel] = useState("");
+  const [baseUrl, setBaseUrl] = useState("");
+  const [apiKey, setApiKey] = useState("");
+  const [mcpKey, setMcpKey] = useState("");
+  const [mcpUrl, setMcpUrl] = useState("");
+  const [status, setStatus] = useState("");
+
+  useEffect(() => {
+    getSettings().then((payload) => {
+      setSettings(payload);
+      setProvider(payload.provider.provider || "codex");
+      setModel(payload.provider.model || "");
+      setBaseUrl(payload.provider.baseUrl || "");
+      setMcpUrl(payload.sorftime.mcpUrl || "https://mcp.sorftime.com");
+    }).catch((error) => setStatus(error instanceof Error ? error.message : String(error)));
+  }, []);
+
+  const providerDefaults = useMemo(
+    () => settings?.defaults.providers.find((item) => item.provider === provider),
+    [provider, settings],
+  );
+
+  async function saveProvider() {
+    const secret = await saveProviderSettings({
+      provider,
+      model: model || providerDefaults?.recommendedModels[0],
+      baseUrl: baseUrl || providerDefaults?.defaultBaseUrl,
+      apiKey: apiKey || undefined,
+    });
+    setApiKey("");
+    setSettings((previous) => previous ? {
+      ...previous,
+      provider: { provider, model, baseUrl },
+      secrets: { ...previous.secrets, providerApiKey: secret },
+    } : previous);
+    setStatus("AI 配置已保存");
+  }
+
+  async function saveSorftime() {
+    const secret = await saveSorftimeSettings({ mcpKey: mcpKey || undefined, mcpUrl });
+    setMcpKey("");
+    setSettings((previous) => previous ? {
+      ...previous,
+      sorftime: { mcpUrl },
+      secrets: { ...previous.secrets, sorftimeMcpKey: secret },
+    } : previous);
+    setStatus("Sorftime MCP 配置已保存");
+  }
+
+  async function testProvider() {
+    const result = await testProviderSettings();
+    setStatus(result.message);
+  }
+
+  async function testSorftime() {
+    const result = await testSorftimeSettings();
+    setStatus(result.message);
+  }
+
+  return (
+    <main className="settings-page">
+      <header className="artifact-header">
+        <div>
+          <p>System Settings</p>
+          <h2>系统配置</h2>
+        </div>
+        <a className="secondary-button" href="/">返回工作台</a>
+      </header>
+
+      {status ? <div className="settings-status">{status}</div> : null}
+
+      <section className="settings-grid">
+        <form className="settings-card" onSubmit={(event) => { event.preventDefault(); saveProvider(); }}>
+          <div className="section-heading"><span>AI Provider</span></div>
+          <label>
+            <span>Provider</span>
+            <select value={provider} onChange={(event) => setProvider(event.target.value as "codex" | "claude")}>
+              {settings?.defaults.providers.map((item) => (
+                <option key={item.provider} value={item.provider}>{item.label}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            <span>Model</span>
+            <input value={model} onChange={(event) => setModel(event.target.value)} placeholder={providerDefaults?.recommendedModels[0] || "gpt-5.4"} />
+          </label>
+          <label>
+            <span>Base URL</span>
+            <input value={baseUrl} onChange={(event) => setBaseUrl(event.target.value)} placeholder={providerDefaults?.defaultBaseUrl || "默认"} />
+          </label>
+          <label>
+            <span>API Key {settings?.secrets.providerApiKey.hasSecret ? `(${settings.secrets.providerApiKey.preview})` : ""}</span>
+            <input value={apiKey} onChange={(event) => setApiKey(event.target.value)} type="password" autoComplete="off" placeholder="留空则不修改已保存密钥" />
+          </label>
+          <div className="settings-actions">
+            <button type="button" className="secondary-button" onClick={testProvider}>测试</button>
+            <button type="submit" className="primary-button">保存 AI 配置</button>
+          </div>
+        </form>
+
+        <form className="settings-card" onSubmit={(event) => { event.preventDefault(); saveSorftime(); }}>
+          <div className="section-heading"><span>Sorftime MCP</span></div>
+          <label>
+            <span>MCP URL</span>
+            <input value={mcpUrl} onChange={(event) => setMcpUrl(event.target.value)} placeholder="https://mcp.sorftime.com" />
+          </label>
+          <label>
+            <span>MCP Key {settings?.secrets.sorftimeMcpKey.hasSecret ? `(${settings.secrets.sorftimeMcpKey.preview})` : ""}</span>
+            <input value={mcpKey} onChange={(event) => setMcpKey(event.target.value)} type="password" autoComplete="off" placeholder="留空则不修改已保存密钥" />
+          </label>
+          <div className="settings-copy">
+            <strong>密钥只保存在后端数据库</strong>
+            <p>前端只会看到 masked preview。运行时由后端注入给 Codex/Claude 子进程，不写入提示词和工具展示。</p>
+          </div>
+          <div className="settings-actions">
+            <button type="button" className="secondary-button" onClick={testSorftime}>测试</button>
+            <button type="submit" className="primary-button">保存 Sorftime 配置</button>
+          </div>
+        </form>
+      </section>
+    </main>
+  );
+}

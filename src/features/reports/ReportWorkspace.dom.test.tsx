@@ -63,13 +63,25 @@ beforeEach(() => {
             quote: "sales: 12000",
             createdAt: artifact.createdAt,
           },
+          {
+            id: "evidence-2",
+            artifactId: artifact.id,
+            claimId: "decision-overall-score",
+            claimText: "选品决策评分为 4.98，结论：暂缓观望",
+            claimKind: "agent_judgment",
+            sourceFilePath: "data.json",
+            jsonPath: "$.decision.overall_score",
+            rowSelector: {},
+            quote: "overall_score: 4.98",
+            createdAt: artifact.createdAt,
+          },
         ],
       });
     }
     if (url.startsWith("/api/artifacts/file/")) {
       const decoded = decodeURIComponent(url.replace("/api/artifacts/file/", ""));
-      if (decoded.endsWith("report.md")) return new Response("# 主报告\n\n内容");
-      if (decoded.endsWith("data.json")) return Response.json({ market: { sales: 12000 } });
+      if (decoded.endsWith("report.md")) return new Response("# 主报告\n\n## 结论\n\n暂缓观望。\n\n## 市场概况\n\nTop100 月销量为 12000。");
+      if (decoded.endsWith("data.json")) return Response.json({ market: { sales: 12000 }, decision: { overall_score: 4.98 } });
     }
     return new Response("not found", { status: 404 });
   };
@@ -99,16 +111,44 @@ test("report workspace explains artifact packages and can return to chat", async
   assert.equal(closed, true);
 });
 
-test("evidence click opens source data at json path", async () => {
+test("evidence click previews source data without replacing the report body", async () => {
   const rendered = await renderReact(<ReportWorkspace onClose={() => undefined} />);
   cleanup = rendered.cleanup;
 
   await new Promise((resolve) => setTimeout(resolve, 20));
 
-  const evidenceButton = Array.from(rendered.container.querySelectorAll("button"))
+  const evidenceButton = Array.from(rendered.container.querySelectorAll(".report-evidence-row button"))
     .find((button) => button.textContent?.includes("Top100 月销量"));
   assert.ok(evidenceButton);
   await click(evidenceButton);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+
+  assert.match(rendered.container.querySelector(".reader-surface")?.textContent || "", /主报告/);
+  assert.match(rendered.container.textContent || "", /当前证据来源/);
+  assert.match(rendered.container.textContent || "", /\$\.market\.sales/);
+  assert.match(rendered.container.textContent || "", /12000/);
+});
+
+test("report workspace attaches evidence to the relevant report sections", async () => {
+  const rendered = await renderReact(<ReportWorkspace onClose={() => undefined} />);
+  cleanup = rendered.cleanup;
+
+  await new Promise((resolve) => setTimeout(resolve, 20));
+
+  assert.equal(rendered.container.querySelector(".report-evidence-strip"), null);
+
+  const conclusionSection = rendered.container.querySelector('[data-section-key="结论"]');
+  const marketSection = rendered.container.querySelector('[data-section-key="市场概况"]');
+  assert.ok(conclusionSection);
+  assert.ok(marketSection);
+  assert.match(conclusionSection?.textContent || "", /选品决策评分为 4\.98/);
+  assert.doesNotMatch(conclusionSection?.textContent || "", /Top100 月销量为 12000/);
+  assert.match(marketSection?.textContent || "", /Top100 月销量为 12000/);
+
+  const marketEvidenceButton = Array.from(marketSection?.querySelectorAll("button") || [])
+    .find((button) => button.getAttribute("data-claim-id") === "market-top100-sales");
+  assert.ok(marketEvidenceButton);
+  await click(marketEvidenceButton);
   await new Promise((resolve) => setTimeout(resolve, 20));
 
   assert.match(rendered.container.textContent || "", /\$\.market\.sales/);

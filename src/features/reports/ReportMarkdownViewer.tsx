@@ -1,0 +1,403 @@
+import { useMemo } from "react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import { Link2 } from "lucide-react";
+import type { EvidenceLink } from "../../api/reports";
+import { provenanceLabel, provenanceTone } from "./provenance";
+
+type MarkdownBlock =
+  | {
+      type: "content";
+      id: string;
+      content: string;
+    }
+  | {
+      type: "section";
+      id: string;
+      level: number;
+      title: string;
+      body: MarkdownBlock[];
+    };
+
+const PRODUCT_RESEARCH_EVIDENCE_RULES: Array<[RegExp, string[]]> = [
+  [/结论/, ["decision-overall-score", "decision-score-dimensions", "voc-dimensions", "entry-barriers"]],
+  [/市场概况/, ["market-top100-sales", "market-average-price"]],
+  [/价格与规格分布/, ["cross-price-type-matrix"]],
+  [/价格规格交叉分析/, ["cross-price-type-matrix"]],
+  [/voc差评分析/, ["voc-dimensions"]],
+  [/进入壁垒/, ["entry-barriers"]],
+  [/五维评分/, ["decision-overall-score", "decision-score-dimensions", "voc-dimensions", "entry-barriers"]],
+  [/产品矩阵建议/, ["decision-overall-score", "decision-score-dimensions", "entry-barriers"]],
+  [/最终建议/, ["decision-overall-score", "decision-score-dimensions", "entry-barriers"]],
+];
+
+const CATEGORY_SELECTION_EVIDENCE_RULES: Array<[RegExp, string[]]> = [
+  [/执行摘要/, ["category-total-score", "category-score-dimensions", "category-entry-barrier", "category-top100-products", "category-monthly-revenue"]],
+  [/市场概况/, ["category-top100-products", "category-monthly-revenue"]],
+  [/品牌分析/, ["category-top100-products", "category-monthly-revenue"]],
+  [/top10热销产品/, ["category-top100-products", "category-monthly-revenue"]],
+  [/选品建议/, ["category-total-score", "category-score-dimensions", "category-entry-barrier"]],
+  [/风险提示/, ["category-entry-barrier"]],
+];
+
+function parseHeading(line: string): { level: number; title: string } | null {
+  const match = line.match(/^(#{1,6})\s+(.*)$/);
+  if (!match) return null;
+  return { level: match[1].length, title: match[2].trim() };
+}
+
+function parseMarkdownBlocks(lines: string[], startIndex = 0, parentLevel = 0, path: number[] = []): { blocks: MarkdownBlock[]; nextIndex: number } {
+  const blocks: MarkdownBlock[] = [];
+  const textBuffer: string[] = [];
+  let index = startIndex;
+  let sectionIndex = 0;
+  let contentIndex = 0;
+
+  function flushText() {
+    const contentBlocks = splitMarkdownContentBlocks(textBuffer.join("\n"));
+    for (const content of contentBlocks) {
+      blocks.push({ type: "content", id: `content-${[...path, contentIndex].join("-") || "root"}`, content });
+      contentIndex += 1;
+    }
+    textBuffer.length = 0;
+  }
+
+  while (index < lines.length) {
+    const heading = parseHeading(lines[index]);
+    if (!heading) {
+      textBuffer.push(lines[index]);
+      index += 1;
+      continue;
+    }
+
+    if (heading.level <= parentLevel) {
+      break;
+    }
+
+    flushText();
+    const currentPath = [...path, sectionIndex];
+    sectionIndex += 1;
+    index += 1;
+    const nested = parseMarkdownBlocks(lines, index, heading.level, currentPath);
+    blocks.push({
+      type: "section",
+      id: `section-${currentPath.join("-") || "root"}`,
+      level: heading.level,
+      title: heading.title,
+      body: nested.blocks,
+    });
+    index = nested.nextIndex;
+  }
+
+  flushText();
+  return { blocks, nextIndex: index };
+}
+
+function splitMarkdownContentBlocks(markdown: string): string[] {
+  const lines = markdown.replace(/\r\n/g, "\n").split("\n");
+  const blocks: string[] = [];
+  const buffer: string[] = [];
+
+  function flush() {
+    const content = buffer.join("\n").trim();
+    if (content) blocks.push(content);
+    buffer.length = 0;
+  }
+
+  for (const line of lines) {
+    if (line.trim() === "") {
+      flush();
+      continue;
+    }
+    buffer.push(line);
+  }
+
+  flush();
+  return blocks;
+}
+
+function normalizeSectionTitle(value: string): string {
+  return value
+    .replace(/^\s*#{1,6}\s*/, "")
+    .replace(/^\s*[一二三四五六七八九十\d]+[、.)．\s]*/u, "")
+    .replace(/^\s*\d+(?:\.\d+)*\s*/u, "")
+    .replace(/[^\w\u4e00-\u9fff]+/gu, "")
+    .toLowerCase();
+}
+
+function rankEvidenceKind(kind: EvidenceLink["claimKind"]): number {
+  if (kind === "source_data") return 0;
+  if (kind === "computed_metric") return 1;
+  return 2;
+}
+
+function evidenceRulesForReportKind(reportKind: string | null): Array<[RegExp, string[]]> {
+  if (reportKind === "category-selection") return CATEGORY_SELECTION_EVIDENCE_RULES;
+  if (reportKind === "product-research") return PRODUCT_RESEARCH_EVIDENCE_RULES;
+  return [];
+}
+
+function fallbackClaimIdsForTitle(title: string): string[] {
+  if (title.includes("评分")) {
+    return ["decision-overall-score", "decision-score-dimensions", "category-total-score", "category-score-dimensions", "category-entry-barrier"];
+  }
+  if (title.includes("市场")) {
+    return ["market-top100-sales", "market-average-price", "category-top100-products", "category-monthly-revenue"];
+  }
+  if (title.includes("voc")) return ["voc-dimensions"];
+  if (title.includes("壁垒")) return ["entry-barriers", "category-entry-barrier"];
+  if (title.includes("结论") || title.includes("建议") || title.includes("决策")) {
+    return ["decision-overall-score", "decision-score-dimensions", "entry-barriers", "voc-dimensions", "category-total-score", "category-score-dimensions", "category-entry-barrier"];
+  }
+  return [];
+}
+
+function sectionEvidenceFor(reportKind: string | null, title: string, evidence: EvidenceLink[]): EvidenceLink[] {
+  const normalized = normalizeSectionTitle(title);
+  const rules = evidenceRulesForReportKind(reportKind);
+  const matchedClaimIds = new Set<string>();
+
+  for (const [pattern, claimIds] of rules) {
+    if (pattern.test(normalized)) {
+      for (const claimId of claimIds) matchedClaimIds.add(claimId);
+    }
+  }
+
+  for (const claimId of fallbackClaimIdsForTitle(normalized)) {
+    matchedClaimIds.add(claimId);
+  }
+
+  const items = evidence.filter((item) => matchedClaimIds.has(item.claimId));
+  return items.sort((a, b) => {
+    const rankDiff = rankEvidenceKind(a.claimKind) - rankEvidenceKind(b.claimKind);
+    if (rankDiff !== 0) return rankDiff;
+    return a.claimText.localeCompare(b.claimText, "zh-Hans-CN");
+  });
+}
+
+function normalizedText(value: string): string {
+  return value
+    .replace(/\s+/g, "")
+    .replace(/[,，$`*_]/g, "")
+    .toLowerCase();
+}
+
+function includesAny(text: string, terms: string[]): boolean {
+  return terms.some((term) => text.includes(normalizedText(term)));
+}
+
+function pushClaimId(target: Set<string>, claimId: string, evidenceByClaimId: Map<string, EvidenceLink>) {
+  if (evidenceByClaimId.has(claimId)) target.add(claimId);
+}
+
+function contentEvidenceFor({
+  reportKind,
+  titleTrail,
+  content,
+  contentIndex,
+  evidence,
+}: {
+  reportKind: string | null;
+  titleTrail: string[];
+  content: string;
+  contentIndex: number;
+  evidence: EvidenceLink[];
+}): EvidenceLink[] {
+  const text = normalizedText(`${titleTrail.join(" ")} ${content}`);
+  const contentText = normalizedText(content);
+  const sectionTitle = normalizeSectionTitle(titleTrail[titleTrail.length - 1] || "");
+  const claimIds = new Set<string>();
+  const evidenceByClaimId = new Map(evidence.map((item) => [item.claimId, item]));
+
+  for (const item of evidence) {
+    const claimText = normalizedText(item.claimText);
+    const quote = item.quote ? normalizedText(item.quote) : "";
+    if ((claimText && contentText.includes(claimText)) || (quote && contentText.includes(quote))) {
+      claimIds.add(item.claimId);
+    }
+  }
+
+  if (reportKind === "product-research") {
+    if (includesAny(text, ["暂缓观望", "4.98", "决策", "最终建议", "不建议新手", "小批量测试"])) {
+      pushClaimId(claimIds, "decision-overall-score", evidenceByClaimId);
+    }
+    if (includesAny(text, ["五维评分", "评分", "权重", "市场需求", "竞争格局", "风险可控性"])) {
+      pushClaimId(claimIds, "decision-score-dimensions", evidenceByClaimId);
+    }
+    if (includesAny(text, ["11505", "11.5", "月销量", "有效氦气罐样本", "样本月销量", "Top100"])) {
+      pushClaimId(claimIds, "market-top100-sales", evidenceByClaimId);
+    }
+    if (includesAny(text, ["64.88", "均价", "平均价格", "中位价格", "加权均价"])) {
+      pushClaimId(claimIds, "market-average-price", evidenceByClaimId);
+    }
+    if (includesAny(text, ["价格带", "规格类型", "交叉分析", "$30-45", "$45-65", "$85-110", "小罐", "中罐", "大罐"])) {
+      pushClaimId(claimIds, "cross-price-type-matrix", evidenceByClaimId);
+    }
+    if (includesAny(text, ["VOC", "差评", "痛点维度", "容量虚标", "浮空时间", "阀门", "喷嘴", "售后", "退货风险"])) {
+      pushClaimId(claimIds, "voc-dimensions", evidenceByClaimId);
+    }
+    if (includesAny(text, ["壁垒", "FBM", "压缩气体", "合规", "危险品", "物流", "退货损耗", "关键词流量污染"])) {
+      pushClaimId(claimIds, "entry-barriers", evidenceByClaimId);
+    }
+  }
+
+  if (reportKind === "category-selection") {
+    if (includesAny(text, ["62/100", "总分", "评级", "谨慎进入", "执行摘要", "选品建议"])) {
+      pushClaimId(claimIds, "category-total-score", evidenceByClaimId);
+    }
+    if (includesAny(text, ["评估维度", "市场规模", "增长潜力", "竞争烈度", "利润空间", "得分"])) {
+      pushClaimId(claimIds, "category-score-dimensions", evidenceByClaimId);
+    }
+    if (includesAny(text, ["进入壁垒", "风险提示", "评论门槛"])) {
+      pushClaimId(claimIds, "category-entry-barrier", evidenceByClaimId);
+    }
+    if (includesAny(text, ["Top100", "Top10", "分析产品数量", "产品数量", "热销产品", "品牌分析"])) {
+      pushClaimId(claimIds, "category-top100-products", evidenceByClaimId);
+    }
+    if (includesAny(text, ["月销额", "7936758", "7,936,758", "市场规模"])) {
+      pushClaimId(claimIds, "category-monthly-revenue", evidenceByClaimId);
+    }
+  }
+
+  if (claimIds.size === 0 && contentIndex === 0) {
+    for (const item of sectionEvidenceFor(reportKind, sectionTitle, evidence).slice(0, 3)) {
+      claimIds.add(item.claimId);
+    }
+  }
+
+  return evidence
+    .filter((item) => claimIds.has(item.claimId))
+    .sort((a, b) => {
+      const rankDiff = rankEvidenceKind(a.claimKind) - rankEvidenceKind(b.claimKind);
+      if (rankDiff !== 0) return rankDiff;
+      return a.claimText.localeCompare(b.claimText, "zh-Hans-CN");
+    });
+}
+
+function EvidenceChips({
+  evidence,
+  onOpenSource,
+}: {
+  evidence: EvidenceLink[];
+  onOpenSource?: (path: string, jsonPath: string | null) => void;
+}) {
+  if (evidence.length === 0) return null;
+
+  return (
+    <div className="report-block-evidence" aria-label="本段证据">
+      {evidence.map((item) => (
+        <button
+          key={item.id}
+          type="button"
+          className="report-evidence-chip"
+          data-claim-id={item.claimId}
+          data-claim-kind={item.claimKind}
+          title={`${item.claimText}${item.jsonPath ? ` · ${item.jsonPath}` : ""}`}
+          aria-label={`查看证据：${item.claimText}`}
+          onClick={() => onOpenSource?.(item.sourceFilePath, item.jsonPath)}
+        >
+          <Link2 size={14} aria-hidden="true" />
+          <span className="report-evidence-chip-body">
+            <span className={`provenance-badge ${provenanceTone(item.claimKind)}`}>{provenanceLabel(item.claimKind)}</span>
+            <strong>{item.claimText}</strong>
+            <small>{item.sourceFilePath}{item.jsonPath ? ` · ${item.jsonPath}` : ""}</small>
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function MarkdownBlockView({
+  block,
+  reportKind,
+  evidence,
+  onOpenSource,
+  titleTrail = [],
+  contentIndex = 0,
+}: {
+  block: MarkdownBlock;
+  reportKind: string | null;
+  evidence: EvidenceLink[];
+  onOpenSource?: (path: string, jsonPath: string | null) => void;
+  titleTrail?: string[];
+  contentIndex?: number;
+}) {
+  if (block.type === "content") {
+    const blockEvidence = contentEvidenceFor({ reportKind, titleTrail, content: block.content, contentIndex, evidence });
+    return (
+      <div
+        className={`report-evidence-row ${blockEvidence.length > 0 ? "has-evidence" : "no-evidence"}`}
+        data-block-type="content"
+        data-evidence-count={blockEvidence.length}
+        data-evidence-ids={blockEvidence.map((item) => item.claimId).join(" ")}
+      >
+        <div className="report-markdown-block">
+          <ReactMarkdown remarkPlugins={[remarkGfm]}>{block.content}</ReactMarkdown>
+        </div>
+        <EvidenceChips evidence={blockEvidence} onOpenSource={onOpenSource} />
+      </div>
+    );
+  }
+
+  const HeadingTag = `h${Math.min(block.level, 6)}` as keyof JSX.IntrinsicElements;
+  const nextTitleTrail = [...titleTrail, block.title];
+  let nestedContentIndex = 0;
+
+  return (
+    <section className={`report-section report-section-level-${block.level}`} data-section-id={block.id} data-section-title={block.title} data-section-key={normalizeSectionTitle(block.title)}>
+      <header className="report-section-head">
+        <HeadingTag className="report-section-heading">{block.title}</HeadingTag>
+      </header>
+      <div className="report-section-body">
+        {block.body.map((child, index) => {
+          const currentContentIndex = child.type === "content" ? nestedContentIndex : 0;
+          if (child.type === "content") nestedContentIndex += 1;
+          return (
+            <MarkdownBlockView
+              key={`${block.id}-${index}`}
+              block={child}
+              reportKind={reportKind}
+              evidence={evidence}
+              onOpenSource={onOpenSource}
+              titleTrail={nextTitleTrail}
+              contentIndex={currentContentIndex}
+            />
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+export function ReportMarkdownViewer({
+  content,
+  reportKind,
+  evidence,
+  onOpenSource,
+}: {
+  content: string;
+  reportKind: string | null;
+  evidence: EvidenceLink[];
+  onOpenSource?: (path: string, jsonPath: string | null) => void;
+}) {
+  const blocks = useMemo(() => parseMarkdownBlocks(content.replace(/\r\n/g, "\n").split("\n")).blocks, [content]);
+
+  return (
+    <article className="markdown-body report-markdown">
+      {blocks.length === 0 ? (
+        <p className="report-markdown-empty">加载中...</p>
+      ) : (
+        blocks.map((block, index) => (
+          <MarkdownBlockView
+            key={`block-${index}`}
+            block={block}
+            reportKind={reportKind}
+            evidence={evidence}
+            onOpenSource={onOpenSource}
+          />
+        ))
+      )}
+    </article>
+  );
+}

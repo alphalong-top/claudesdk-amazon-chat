@@ -1,6 +1,4 @@
 import { useEffect, useMemo, useState } from "react";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
 import { getArtifact, listArtifacts, readArtifactFile, type ArtifactDetail, type ArtifactFile, type ArtifactSummary } from "../../api/reports";
 import {
   artifactFolderLabel,
@@ -15,6 +13,7 @@ import {
   roleCountLabel,
 } from "./artifactPresentation";
 import { EvidenceDrawer } from "./EvidenceDrawer";
+import { ReportMarkdownViewer } from "./ReportMarkdownViewer";
 import { SourceDataViewer } from "./SourceDataViewer";
 
 function roleLabel(role: ArtifactFile["role"]) {
@@ -51,6 +50,9 @@ export function ReportWorkspace({
   const [activeFile, setActiveFile] = useState<ArtifactFile | null>(null);
   const [content, setContent] = useState("");
   const [jsonPath, setJsonPath] = useState<string | null>(null);
+  const [sourcePreviewFile, setSourcePreviewFile] = useState<ArtifactFile | null>(null);
+  const [sourcePreviewContent, setSourcePreviewContent] = useState("");
+  const [sourcePreviewJsonPath, setSourcePreviewJsonPath] = useState<string | null>(null);
 
   useEffect(() => {
     listArtifacts().then((items) => {
@@ -70,6 +72,9 @@ export function ReportWorkspace({
       const main = requested || next.files.find((file) => file.path === next.artifact.mainPath) || next.files[0] || null;
       setActiveFile(main);
       setJsonPath(null);
+      setSourcePreviewFile(null);
+      setSourcePreviewContent("");
+      setSourcePreviewJsonPath(null);
     }).catch(() => undefined);
   }, [activeId, initialOpenPath]);
 
@@ -81,6 +86,14 @@ export function ReportWorkspace({
     readArtifactFile(activeFile.path).then(setContent).catch((error) => setContent(String(error)));
   }, [activeFile]);
 
+  useEffect(() => {
+    if (!sourcePreviewFile || !canRenderInline(sourcePreviewFile)) {
+      setSourcePreviewContent("");
+      return;
+    }
+    readArtifactFile(sourcePreviewFile.path).then(setSourcePreviewContent).catch((error) => setSourcePreviewContent(String(error)));
+  }, [sourcePreviewFile]);
+
   const dataFiles = useMemo(() => detail?.files.filter((file) => file.role === "data" || file.role === "raw" || file.role === "evidence") || [], [detail]);
   const roleCounts = useMemo(() => detail ? fileRoleSummary(detail.files) : null, [detail]);
   const hasSourceFiles = dataFiles.length > 0;
@@ -89,9 +102,21 @@ export function ReportWorkspace({
   function openEvidenceSource(path: string, nextJsonPath: string | null) {
     const matched = detail?.files.find((file) => file.path.endsWith(path) || file.path === path);
     if (matched) {
-      setActiveFile(matched);
-      setJsonPath(nextJsonPath);
+      setSourcePreviewFile(matched);
+      setSourcePreviewJsonPath(nextJsonPath);
+      if (activeFile?.mediaType !== "text/markdown") {
+        setActiveFile(matched);
+        setJsonPath(nextJsonPath);
+      }
     }
+  }
+
+  function openFileInReader(file: ArtifactFile) {
+    setActiveFile(file);
+    setJsonPath(null);
+    setSourcePreviewFile(null);
+    setSourcePreviewContent("");
+    setSourcePreviewJsonPath(null);
   }
 
   return (
@@ -155,12 +180,12 @@ export function ReportWorkspace({
               </div>
               <div>
                 <strong>证据口径</strong>
-                <p>{evidenceStatusLabel(detail.evidence.length, hasSourceFiles)}。右侧证据链会标注 数据源 / 脚本统计 / AI 判断，点击后跳到对应源文件。</p>
+                <p>{evidenceStatusLabel(detail.evidence.length, hasSourceFiles)}。报告正文里每个关键小节旁边会显示对应证据，点击后跳到原始源文件和 JSON path。</p>
               </div>
             </section>
             <nav className="file-tabs">
               {detail.files.map((file) => (
-                <button key={file.id} type="button" className={file.id === activeFile.id ? "active" : ""} onClick={() => { setActiveFile(file); setJsonPath(null); }}>
+                <button key={file.id} type="button" className={file.id === activeFile.id ? "active" : ""} onClick={() => openFileInReader(file)}>
                   <span>{roleLabel(file.role)}</span>
                   <small>{fileDisplayName(file)}</small>
                 </button>
@@ -168,11 +193,22 @@ export function ReportWorkspace({
             </nav>
             <section className="reader-surface">
               {activeFile.mediaType === "text/markdown" ? (
-                <article className="markdown-body"><ReactMarkdown remarkPlugins={[remarkGfm]}>{content || "加载中..."}</ReactMarkdown></article>
+                <ReportMarkdownViewer
+                  content={content}
+                  reportKind={detail.artifact.reportKind}
+                  evidence={detail.evidence}
+                  onOpenSource={openEvidenceSource}
+                />
               ) : activeFile.mediaType === "text/html" ? (
                 <iframe title={activeFile.path} src={fileUrl(activeFile.path)} />
               ) : canRenderInline(activeFile) ? (
-                <SourceDataViewer path={activeFile.path} content={content} jsonPath={jsonPath} />
+                <SourceDataViewer
+                  path={activeFile.path}
+                  content={content}
+                  jsonPath={jsonPath}
+                  evidence={detail.evidence}
+                  onOpenSource={openEvidenceSource}
+                />
               ) : (
                 <div className="evidence-empty">此文件需要在新标签页查看。</div>
               )}
@@ -183,17 +219,35 @@ export function ReportWorkspace({
         )}
       </main>
 
-      <aside className="artifact-evidence-panel">
-        <EvidenceDrawer evidence={detail?.evidence || []} onOpenSource={openEvidenceSource} />
-        <section className="source-file-list">
-          <div className="section-heading"><span>源数据</span><span>{dataFiles.length}</span></div>
-          {dataFiles.map((file) => (
-            <button key={file.id} type="button" className={activeFile?.id === file.id ? "active" : ""} onClick={() => { setActiveFile(file); setJsonPath(null); }}>
-              <strong>{fileDisplayName(file)}</strong>
-              <span>{filePurpose(file)}</span>
-            </button>
-          ))}
-        </section>
+      <aside className={`artifact-evidence-panel ${sourcePreviewFile ? "source-open" : ""}`}>
+        {sourcePreviewFile ? (
+          <section className="inline-source-panel">
+            <div className="section-heading">
+              <span>当前证据来源</span>
+              <button type="button" onClick={() => { setSourcePreviewFile(null); setSourcePreviewContent(""); setSourcePreviewJsonPath(null); }}>关闭</button>
+            </div>
+            <SourceDataViewer
+              path={sourcePreviewFile.path}
+              content={sourcePreviewContent}
+              jsonPath={sourcePreviewJsonPath}
+              evidence={detail?.evidence || []}
+              onOpenSource={openEvidenceSource}
+            />
+          </section>
+        ) : (
+          <>
+            <EvidenceDrawer evidence={detail?.evidence || []} onOpenSource={openEvidenceSource} />
+            <section className="source-file-list">
+              <div className="section-heading"><span>源数据</span><span>{dataFiles.length}</span></div>
+              {dataFiles.map((file) => (
+                <button key={file.id} type="button" className={activeFile?.id === file.id ? "active" : ""} onClick={() => openFileInReader(file)}>
+                  <strong>{fileDisplayName(file)}</strong>
+                  <span>{filePurpose(file)}</span>
+                </button>
+              ))}
+            </section>
+          </>
+        )}
       </aside>
     </div>
   );

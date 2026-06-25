@@ -4,6 +4,41 @@ import { chromium } from "@playwright/test";
 const baseUrl = process.env.WORKBENCH_URL || "http://127.0.0.1:3005";
 const screenshotDir = new URL("../tmp/playwright/", import.meta.url);
 
+async function assertSettingsButtonDoesNotOverlapStatus(page) {
+  const result = await page.evaluate(() => {
+    const settings = document.querySelector(".floating-settings-button")?.getBoundingClientRect();
+    const statusBadge = document.querySelector(".status-badge")?.getBoundingClientRect();
+    const runPill = document.querySelector(".run-pill")?.getBoundingClientRect();
+    const timelineHeading = document.querySelector(".tool-timeline .section-heading")?.getBoundingClientRect();
+    const plain = (rect) =>
+      rect
+        ? {
+            x: rect.x,
+            y: rect.y,
+            width: rect.width,
+            height: rect.height,
+            right: rect.right,
+            bottom: rect.bottom,
+          }
+        : null;
+    const intersects = (a, b) => !!a && !!b && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+
+    return {
+      settings: plain(settings),
+      statusBadge: plain(statusBadge),
+      runPill: plain(runPill),
+      timelineHeading: plain(timelineHeading),
+      overlapsStatus: intersects(settings, statusBadge),
+      overlapsRunPill: intersects(settings, runPill),
+      overlapsTimelineHeading: intersects(settings, timelineHeading),
+    };
+  });
+
+  if (result.overlapsStatus || result.overlapsRunPill || result.overlapsTimelineHeading) {
+    throw new Error(`settings button overlaps workbench status controls: ${JSON.stringify(result)}`);
+  }
+}
+
 async function main() {
   await mkdir(screenshotDir, { recursive: true });
   const browser = await chromium.launch({ headless: true });
@@ -11,6 +46,7 @@ async function main() {
 
   await page.goto(baseUrl, { waitUntil: "networkidle" });
   await page.getByRole("heading", { name: "亚马逊卖家调研" }).waitFor();
+  await assertSettingsButtonDoesNotOverlapStatus(page);
   await page.screenshot({ path: new URL("home.png", screenshotDir).pathname, fullPage: true });
 
   await page.locator(".template-grid").getByRole("button", { name: /产品深度调研/ }).click();
@@ -29,12 +65,18 @@ async function main() {
   await page.getByText("调研产物包").waitFor();
   await page.getByText("产物关系").waitFor();
   await page.getByText("证据口径").waitFor();
+  await page.locator(".report-markdown").waitFor();
+  await page.locator(".report-evidence-row.has-evidence .report-evidence-chip").first().waitFor();
   await page.screenshot({ path: new URL("reports.png", screenshotDir).pathname, fullPage: true });
 
-  const evidenceCount = await page.locator(".evidence-card").count();
-  if (evidenceCount > 0) {
-    await page.locator(".evidence-card").first().click();
-    await page.locator(".source-viewer").waitFor();
+  const inlineEvidenceCount = await page.locator(".report-evidence-row.has-evidence .report-evidence-chip").count();
+  if (inlineEvidenceCount > 0) {
+    await page.locator(".report-evidence-row.has-evidence .report-evidence-chip").first().click();
+    await page.getByText("当前证据来源").waitFor();
+    await page.locator(".inline-source-panel .source-viewer").waitFor();
+    await page.screenshot({ path: new URL("report-inline-evidence.png", screenshotDir).pathname, fullPage: true });
+  } else {
+    throw new Error("report body should expose evidence next to matching content blocks");
   }
 
   await page.getByRole("button", { name: "返回聊天" }).first().click();

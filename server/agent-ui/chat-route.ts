@@ -4,7 +4,7 @@ import { createUIMessageStream, pipeUIMessageStreamToResponse, type UIMessage } 
 import { AgentSession } from "../agent-client.js";
 import { appendMessage, createConversation, getConversation, type MessageDto } from "../db/repositories/conversations.js";
 import { createRun, createToolEvent, finishRun, finishRunningToolEvents } from "../db/repositories/runs.js";
-import { getRuntimeConfig } from "../settings/runtime-config.js";
+import { getRuntimeConfigForWebChat, type RuntimeConfig } from "../settings/runtime-config.js";
 import { agentToolMessageToData } from "./codex-event-adapter.js";
 import type { ArtifactCreatedData, RunStatusData, ToolEventData } from "./events.js";
 
@@ -74,6 +74,13 @@ function getConversationId(payload: unknown): string | null {
   return typeof payload.conversationId === "string" ? payload.conversationId : null;
 }
 
+export function validateWebChatRuntimeConfig(runtimeConfig: RuntimeConfig): string | null {
+  if (!runtimeConfig.providerApiKey) {
+    return "请先在系统配置中保存前端专用 AI API Key。Web 聊天不会使用服务器 .env 或本地 Codex 登录态。";
+  }
+  return null;
+}
+
 export const chatRouter = express.Router();
 
 chatRouter.post("/", async (req, res) => {
@@ -90,6 +97,13 @@ chatRouter.post("/", async (req, res) => {
     return;
   }
 
+  const runtimeConfig = getRuntimeConfigForWebChat();
+  const configError = validateWebChatRuntimeConfig(runtimeConfig);
+  if (configError) {
+    res.status(428).json({ error: configError });
+    return;
+  }
+
   const conversation = existingConversation || createConversation({ title: conversationTitleFrom(userText) });
   const previousMessages = existingConversation?.messages || [];
   const userMessage = appendMessage({
@@ -98,7 +112,6 @@ chatRouter.post("/", async (req, res) => {
     content: userText,
   });
 
-  const runtimeConfig = getRuntimeConfig();
   const run = createRun({
     conversationId: conversation.id,
     provider: runtimeConfig.provider,

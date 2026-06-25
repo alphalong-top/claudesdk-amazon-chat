@@ -355,7 +355,9 @@ a.secondary-button {
 }
 
 .template-grid button {
-  min-height: 94px;
+  display: grid;
+  gap: 7px;
+  min-height: 168px;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--paper);
@@ -364,15 +366,37 @@ a.secondary-button {
   box-shadow: 0 8px 24px rgba(54, 50, 42, 0.06);
 }
 
+.template-grid button:hover {
+  border-color: rgba(23, 108, 104, 0.35);
+  background: #fff;
+}
+
 .template-grid span {
   display: block;
-  margin-bottom: 8px;
   font-weight: 800;
+}
+
+.template-grid strong {
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.55;
 }
 
 .template-grid small {
   color: var(--muted);
   line-height: 1.5;
+}
+
+.template-grid code {
+  align-self: end;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-radius: 6px;
+  background: #efebe2;
+  color: #4a4b46;
+  padding: 7px 8px;
+  white-space: nowrap;
+  font-size: 12px;
 }
 
 .chat-message {
@@ -425,10 +449,82 @@ a.secondary-button {
 }
 
 .composer {
+  position: relative;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--paper);
   box-shadow: var(--shadow);
+}
+
+.command-menu {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: calc(100% + 8px);
+  z-index: 25;
+  display: grid;
+  gap: 4px;
+  max-height: 310px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+  padding: 8px;
+  box-shadow: 0 18px 48px rgba(54, 50, 42, 0.18);
+}
+
+.chat-error {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid rgba(180, 35, 24, 0.18);
+  background: #fff4f2;
+  color: var(--danger);
+  padding: 10px 12px;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.chat-error a {
+  color: var(--danger);
+  white-space: nowrap;
+}
+
+.command-menu button {
+  display: grid;
+  grid-template-columns: 170px minmax(90px, 130px) minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  padding: 9px 10px;
+  text-align: left;
+}
+
+.command-menu button.active,
+.command-menu button:hover {
+  background: #f1ede4;
+}
+
+.command-menu span {
+  color: var(--accent);
+  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.command-menu strong {
+  font-size: 13px;
+}
+
+.command-menu small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--muted);
+  white-space: nowrap;
+  font-size: 12px;
 }
 
 .composer textarea {

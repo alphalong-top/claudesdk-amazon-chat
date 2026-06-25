@@ -1,14 +1,8 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { WorkbenchMessage } from "../../types/workbench";
-
-const templates = [
-  { title: "产品深度调研", text: '/product-research "helium tank for balloons" US' },
-  { title: "品类选品", text: "/category-selection helium tank US --limit 50" },
-  { title: "关键词调研", text: "/keyword-research B07PWTJ4H1 US" },
-  { title: "评论分析", text: "/review-analysis B07PWTJ4H1 US" },
-];
+import { commandMenuOpen, filterWorkflowCommands, workflowCommands, type WorkflowCommand } from "./workflowCommands";
 
 function messageText(message: WorkbenchMessage): string {
   return message.parts
@@ -38,18 +32,33 @@ function ChatMessageView({ message }: { message: WorkbenchMessage }) {
 export function ChatWorkspace({
   messages,
   status,
+  error,
   onSend,
   onStop,
 }: {
   messages: WorkbenchMessage[];
   status: string;
+  error?: string | null;
   onSend: (text: string) => Promise<void> | void;
   onStop: () => Promise<void> | void;
 }) {
   const [input, setInput] = useState("");
+  const [activeCommandIndex, setActiveCommandIndex] = useState(0);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const hasMessages = messages.some((message) => messageText(message));
   const busy = status === "submitted" || status === "streaming";
-  const placeholder = useMemo(() => '输入命令，例如 /product-research "helium tank for balloons" US', []);
+  const placeholder = useMemo(() => "输入 / 选择工作流，或直接描述你的调研需求", []);
+  const commandSuggestions = useMemo(() => filterWorkflowCommands(input), [input]);
+  const showCommandMenu = commandMenuOpen(input) && commandSuggestions.length > 0 && !busy;
+
+  function fillCommand(command: WorkflowCommand) {
+    setInput(command.template);
+    setActiveCommandIndex(0);
+    window.setTimeout(() => {
+      textareaRef.current?.focus();
+      textareaRef.current?.setSelectionRange(command.template.length, command.template.length);
+    }, 0);
+  }
 
   async function submit(text = input.trim()) {
     if (!text || busy) return;
@@ -72,10 +81,13 @@ export function ChatWorkspace({
             <h3>选择一个工作流开始</h3>
             <p>主会话只保留对话与结论，工具调用、报告文件和证据链会在两侧面板中展开。</p>
             <div className="template-grid">
-              {templates.map((item) => (
-                <button key={item.title} type="button" onClick={() => submit(item.text)}>
+              {workflowCommands.map((item) => (
+                <button key={item.id} type="button" onClick={() => fillCommand(item)}>
                   <span>{item.title}</span>
-                  <small>{item.text}</small>
+                  <strong>{item.summary}</strong>
+                  <small>参数：{item.parameters}</small>
+                  <small>输出：{item.output}</small>
+                  <code>{item.template}</code>
                 </button>
               ))}
             </div>
@@ -85,10 +97,60 @@ export function ChatWorkspace({
         )}
       </main>
       <footer className="composer">
+        {error ? (
+          <div className="chat-error">
+            <span>{error}</span>
+            <a href="/?workspace=settings">打开系统配置</a>
+          </div>
+        ) : null}
+        {showCommandMenu ? (
+          <div className="command-menu" role="listbox" aria-label="可用工作流命令">
+            {commandSuggestions.map((item, index) => (
+              <button
+                key={item.id}
+                type="button"
+                role="option"
+                aria-selected={index === activeCommandIndex}
+                className={index === activeCommandIndex ? "active" : ""}
+                onMouseEnter={() => setActiveCommandIndex(index)}
+                onClick={() => fillCommand(item)}
+              >
+                <span>{item.command}</span>
+                <strong>{item.title}</strong>
+                <small>{item.summary}</small>
+              </button>
+            ))}
+          </div>
+        ) : null}
         <textarea
+          ref={textareaRef}
           value={input}
-          onChange={(event) => setInput(event.target.value)}
+          onChange={(event) => {
+            setInput(event.target.value);
+            setActiveCommandIndex(0);
+          }}
           onKeyDown={(event) => {
+            if (showCommandMenu && event.key === "ArrowDown") {
+              event.preventDefault();
+              setActiveCommandIndex((index) => (index + 1) % commandSuggestions.length);
+              return;
+            }
+            if (showCommandMenu && event.key === "ArrowUp") {
+              event.preventDefault();
+              setActiveCommandIndex((index) => (index - 1 + commandSuggestions.length) % commandSuggestions.length);
+              return;
+            }
+            if (showCommandMenu && (event.key === "Enter" || event.key === "Tab")) {
+              event.preventDefault();
+              fillCommand(commandSuggestions[activeCommandIndex] || commandSuggestions[0]);
+              return;
+            }
+            if (showCommandMenu && event.key === "Escape") {
+              event.preventDefault();
+              setInput("");
+              setActiveCommandIndex(0);
+              return;
+            }
             if (event.key === "Enter" && !event.shiftKey) {
               event.preventDefault();
               submit();
@@ -98,7 +160,7 @@ export function ChatWorkspace({
           rows={3}
         />
         <div className="composer-actions">
-          <span>Enter 发送，Shift + Enter 换行</span>
+          <span>输入 / 选择工作流；Enter 发送，Shift + Enter 换行</span>
           {busy ? (
             <button type="button" className="secondary-button" onClick={onStop}>停止</button>
           ) : (

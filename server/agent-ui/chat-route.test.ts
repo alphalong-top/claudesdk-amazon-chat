@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import { extractLastUserText, toUiMessages } from "./chat-route.js";
+import { extractLastUserText, toUiMessages, validateWebChatRuntimeConfig } from "./chat-route.js";
 
 test("extractLastUserText reads the final user text from AI SDK messages", () => {
   const text = extractLastUserText({
@@ -43,4 +43,24 @@ test("toUiMessages converts persisted messages to text parts", () => {
       parts: [{ type: "text", text: "hello" }],
     },
   ]);
+});
+
+test("validateWebChatRuntimeConfig requires frontend-saved provider key", () => {
+  assert.equal(
+    validateWebChatRuntimeConfig({
+      provider: "codex",
+      model: "gpt-5.4",
+      sorftimeMcpKey: "db-mcp-key",
+    }),
+    "请先在系统配置中保存前端专用 AI API Key。Web 聊天不会使用服务器 .env 或本地 Codex 登录态。",
+  );
+
+  assert.equal(
+    validateWebChatRuntimeConfig({
+      provider: "codex",
+      model: "gpt-5.4",
+      providerApiKey: "db-provider-key",
+    }),
+    null,
+  );
 });

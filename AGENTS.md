@@ -26,7 +26,11 @@ Sorftime MCP is the market data source. Do not invent market data when the MCP e
 
 ## Runtime Configuration
 
-Provider and Sorftime MCP credentials may be saved from the System Settings page. Stored secrets are encrypted in SQLite and the frontend must only receive `hasSecret` and masked previews. Use `.env`, `.mcp.json`, and `.codex/config.toml` only as local fallbacks. Never print or return stored secret values.
+Provider and Sorftime MCP credentials may be saved from the System Settings page. Stored secrets are encrypted in SQLite and the frontend must only receive `hasSecret` and masked previews. Never print or return stored secret values.
+
+Web chat must use the provider API key saved from the frontend settings page. Do not let `/api/chat` fall back to `.env`, server-side Codex login, `OPENAI_API_KEY`, `CODEX_API_KEY`, or `ANTHROPIC_API_KEY`.
+
+The backend `.env` AI configuration is for local Codex runs launched directly inside this project and for operational diagnostics, not for browser users. Sorftime MCP may still fall back to database settings, `SORFTIME_MCP_KEY`, `.mcp.json`, or `.codex/config.toml` because it is the market data source.
 
 ## Production Deployment
 

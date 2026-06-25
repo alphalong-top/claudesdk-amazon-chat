@@ -27,11 +27,27 @@ export function AppShell() {
   const [runStatus, setRunStatus] = useState<RunStatusData | null>(null);
   const [pendingConversationActionId, setPendingConversationActionId] = useState<string | null>(null);
   const [conversationError, setConversationError] = useState<string | null>(null);
+  const [chatError, setChatError] = useState<string | null>(null);
 
   const transport = useMemo(
     () =>
       new DefaultChatTransport<WorkbenchMessage>({
         api: "/api/chat",
+        fetch: async (input, init) => {
+          const response = await fetch(input, init);
+          if (!response.ok) {
+            const text = await response.text();
+            let message = text || "聊天请求失败";
+            try {
+              const payload = JSON.parse(text) as { error?: string };
+              message = payload.error || message;
+            } catch {
+              // Keep the original response text when it is not JSON.
+            }
+            throw new Error(message);
+          }
+          return response;
+        },
         prepareSendMessagesRequest: ({ messages, body }) => ({
           body: {
             ...body,
@@ -61,6 +77,9 @@ export function AppShell() {
       setConversations(items);
       if (!activeConversationId && items[0]) setActiveConversationId(items[0].id);
       setReports(await listReportFiles());
+    },
+    onError: (error) => {
+      setChatError(error.message || "聊天请求失败");
     },
   });
 
@@ -158,6 +177,7 @@ export function AppShell() {
   }
 
   async function send(text: string) {
+    setChatError(null);
     await chat.sendMessage({ text });
   }
 
@@ -179,7 +199,7 @@ export function AppShell() {
       />
       <div className="workbench-grid">
         {conversationError ? <div className="floating-error">{conversationError}</div> : null}
-        <ChatWorkspace messages={chat.messages} status={chat.status} onSend={send} onStop={chat.stop} />
+        <ChatWorkspace messages={chat.messages} status={chat.status} error={chatError} onSend={send} onStop={chat.stop} />
         <div className="right-rail">
           <ToolTimeline runStatus={runStatus} events={toolEvents} />
           <ReportRail files={reports} onOpen={openReport} onRefresh={refreshReports} />

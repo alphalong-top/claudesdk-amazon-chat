@@ -58,3 +58,45 @@ test("claude environment fallback uses anthropic variables", () => {
   assert.equal(config.model, "claude-model");
   assert.equal(config.baseUrl, "https://anthropic.example");
 });
+
+test("web runtime refuses environment provider key fallback", () => {
+  const config = resolveRuntimeConfigFromSources({
+    dbSettings: {
+      provider: "codex",
+      model: "gpt-5.4",
+      sorftimeMcpKey: "db-mcp-key",
+    },
+    env: {
+      OPENAI_API_KEY: "server-env-key",
+      CODEX_MODEL: "env-model",
+      SORFTIME_MCP_KEY: "env-mcp-key",
+    },
+    allowEnvProviderFallback: false,
+  });
+
+  assert.equal(config.provider, "codex");
+  assert.equal(config.model, "gpt-5.4");
+  assert.equal(config.providerApiKey, undefined);
+  assert.equal(config.sorftimeMcpKey, "db-mcp-key");
+});
+
+test("web runtime ignores environment provider and model fallback", () => {
+  const config = resolveRuntimeConfigFromSources({
+    dbSettings: {},
+    env: {
+      AGENT_PROVIDER: "claude",
+      MODEL: "server-claude-model",
+      CODEX_MODEL: "server-codex-model",
+      ANTHROPIC_API_KEY: "server-anthropic-key",
+      OPENAI_BASE_URL: "https://server.example/v1",
+      SORFTIME_MCP_KEY: "env-mcp-key",
+    },
+    allowEnvProviderFallback: false,
+  });
+
+  assert.equal(config.provider, "codex");
+  assert.equal(config.model, "gpt-5.4");
+  assert.equal(config.baseUrl, undefined);
+  assert.equal(config.providerApiKey, undefined);
+  assert.equal(config.sorftimeMcpKey, "env-mcp-key");
+});

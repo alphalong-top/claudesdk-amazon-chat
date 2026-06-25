@@ -23,7 +23,7 @@ Codex backend (default) / Claude Agent SDK backend (compatibility)
 - **品类选品**：用五维评分模型分析类目市场机会。
 - **深度选品决策**：围绕关键词/品类做数据采集、VOC、壁垒和进入建议。
 - **持久化会话**：会话、消息、运行状态和工具事件保存到 SQLite，可恢复和删除。
-- **系统配置**：网页里保存 AI Provider 和 Sorftime MCP 配置，密钥后端加密保存，前端只显示 masked preview。
+- **系统配置**：网页里保存前端聊天专用 AI Provider 和 Sorftime MCP 配置，密钥后端加密保存，前端只显示 masked preview。
 - **报告工作台**：展示 `reports/`、`review-analysis-reports/`、`category-reports/`、`keyword-reports/`、`product-research-reports/`，支持 Markdown/HTML/JSON/CSV 查看。
 - **证据链标注**：报告页区分 `数据源`、`脚本统计`、`AI 判断`。存在 `evidence.json` 时，结论可点击跳转到源数据；历史报告没有结构化证据时会明确提示。
 
@@ -72,7 +72,15 @@ PORT=3005
 
 不要提交 `.env`、`.mcp.json`、`.codex/config.toml`。
 
-也可以在网页 `系统配置` 中保存 AI Provider 和 Sorftime MCP 配置。数据库配置优先于环境变量；环境变量仍作为本地开发 fallback。
+网页聊天必须在 `系统配置` 中保存 AI Provider API Key。Web `/api/chat` 不会使用 `.env`、服务器 Codex 登录态或后端默认 AI key 作为兜底。
+
+`.env` 中的 AI 配置用于：
+
+- 在项目目录直接打开 Codex 时给本地 agent 使用。
+- 服务健康检查和本地运维诊断。
+- Sorftime MCP fallback（`SORFTIME_MCP_KEY`、`.mcp.json`、`.codex/config.toml`）。
+
+Sorftime MCP key 仍可从数据库配置或 `.env` fallback 读取，因为它是数据源配置，不是前端用户的 AI 额度。
 
 ## 获取 Sorftime MCP Key
 
@@ -160,14 +168,16 @@ amazon-chat/
 ## 使用方法
 
 1. 打开 `https://amz-chat.alphalong.top/`。
-2. 在 `系统配置` 中确认 AI Provider 和 Sorftime MCP key 已保存，或使用 `.env` fallback。
-3. 新建调研会话，输入命令，例如 `/review-analysis B000RHMWBQ US`。
-4. 工具调用会进入右侧运行时间线，不会作为 raw JSON 混进主会话。
-5. 报告生成后打开 `报告工作台` 查看报告、看板、源数据和证据链。
+2. 在 `系统配置` 中保存前端聊天专用 AI Provider API Key；Web 聊天不会使用服务器 `.env` 里的 AI key。
+3. 确认 Sorftime MCP key 已保存，或使用服务器 `.env`/`.mcp.json`/`.codex/config.toml` fallback。
+4. 新建调研会话，输入 `/` 选择工作流，或点击工作流卡片把命令模板填入输入框。
+5. 修改关键词、ASIN、站点等参数后发送，例如 `/review-analysis B000RHMWBQ US`。
+6. 工具调用会进入右侧运行时间线，不会作为 raw JSON 混进主会话。
+7. 报告生成后打开 `报告工作台` 查看报告、看板、源数据和证据链。
 
 ## 注意事项
 
-- 默认 Codex 后端需要 `OPENAI_API_KEY`，或服务器上的 Codex CLI 已完成登录认证。
+- Web 聊天必须先在 `系统配置` 保存 AI Provider API Key；服务器 `.env` 的 AI key 只给本地 Codex/运维使用。
 - Sorftime MCP 是 Amazon 数据来源；没有 Sorftime key 时，Agent 可以回复但无法可靠拉取 Amazon 数据。
 - 数据库中的密钥依赖 `APP_ENCRYPTION_KEY` 解密；更换该值会导致已保存密钥无法解密。
 - `helium tank` 等压缩气体类产品存在危险品、运输、FBA 和 SDS 风险，调研结果不能替代合规审查。

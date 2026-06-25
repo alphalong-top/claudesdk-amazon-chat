@@ -15,20 +15,26 @@ export interface RuntimeConfig {
 export interface RuntimeSourceInput {
   dbSettings: Partial<RuntimeConfig>;
   env: NodeJS.ProcessEnv;
+  allowEnvProviderFallback?: boolean;
 }
 
 export function resolveRuntimeConfigFromSources(input: RuntimeSourceInput): RuntimeConfig {
-  const provider = input.dbSettings.provider || (input.env.AGENT_PROVIDER === "claude" ? "claude" : "codex");
+  const allowEnvProviderFallback = input.allowEnvProviderFallback !== false;
+  const provider =
+    input.dbSettings.provider ||
+    (allowEnvProviderFallback && input.env.AGENT_PROVIDER === "claude" ? "claude" : "codex");
   const model =
     input.dbSettings.model ||
-    (provider === "claude" ? input.env.MODEL : input.env.CODEX_MODEL) ||
+    (allowEnvProviderFallback ? (provider === "claude" ? input.env.MODEL : input.env.CODEX_MODEL) : undefined) ||
     "gpt-5.4";
   const baseUrl =
     input.dbSettings.baseUrl ||
-    (provider === "claude" ? input.env.ANTHROPIC_BASE_URL : input.env.OPENAI_BASE_URL);
+    (allowEnvProviderFallback ? (provider === "claude" ? input.env.ANTHROPIC_BASE_URL : input.env.OPENAI_BASE_URL) : undefined);
   const providerApiKey =
     input.dbSettings.providerApiKey ||
-    (provider === "claude" ? input.env.ANTHROPIC_API_KEY : (input.env.OPENAI_API_KEY || input.env.CODEX_API_KEY));
+    (allowEnvProviderFallback
+      ? (provider === "claude" ? input.env.ANTHROPIC_API_KEY : (input.env.OPENAI_API_KEY || input.env.CODEX_API_KEY))
+      : undefined);
   const sorftimeMcpKey = input.dbSettings.sorftimeMcpKey || input.env.SORFTIME_MCP_KEY;
 
   return { provider, model, baseUrl, providerApiKey, sorftimeMcpKey };
@@ -56,6 +62,10 @@ function getSecretValue(key: string): string | undefined {
 }
 
 export function getRuntimeConfig(): RuntimeConfig {
+  return getRuntimeConfigForLocalAgent();
+}
+
+export function getRuntimeConfigForLocalAgent(): RuntimeConfig {
   const providerSettings = getSettingJson<Partial<RuntimeConfig>>("provider") || {};
   const sorftimeSettings = getSettingJson<Partial<RuntimeConfig>>("sorftime") || {};
   const dbSettings: Partial<RuntimeConfig> = {
@@ -66,4 +76,21 @@ export function getRuntimeConfig(): RuntimeConfig {
   };
 
   return resolveRuntimeConfigFromSources({ dbSettings, env: process.env });
+}
+
+export function getRuntimeConfigForWebChat(): RuntimeConfig {
+  const providerSettings = getSettingJson<Partial<RuntimeConfig>>("provider") || {};
+  const sorftimeSettings = getSettingJson<Partial<RuntimeConfig>>("sorftime") || {};
+  const dbSettings: Partial<RuntimeConfig> = {
+    ...providerSettings,
+    ...sorftimeSettings,
+    providerApiKey: getSecretValue("provider_api_key"),
+    sorftimeMcpKey: getSecretValue("sorftime_mcp_key"),
+  };
+
+  return resolveRuntimeConfigFromSources({
+    dbSettings,
+    env: process.env,
+    allowEnvProviderFallback: false,
+  });
 }

@@ -1,7 +1,7 @@
 import express from "express";
 import { getJsonSetting, getSecretPreview, setJsonSetting, setSecret, deleteSecret } from "../db/repositories/settings.js";
 import { PROVIDER_DEFAULTS } from "../settings/defaults.js";
-import { getRuntimeConfig } from "../settings/runtime-config.js";
+import { getRuntimeConfigForLocalAgent, getRuntimeConfigForWebChat } from "../settings/runtime-config.js";
 
 export const settingsRouter = express.Router();
 
@@ -37,18 +37,20 @@ settingsRouter.put("/sorftime", (req, res) => {
 });
 
 settingsRouter.post("/provider/test", (_req, res) => {
-  const config = getRuntimeConfig();
+  const config = getRuntimeConfigForWebChat();
   res.json({
     ok: !!config.providerApiKey && !!config.model,
     provider: config.provider,
     model: config.model,
     baseUrl: config.baseUrl,
-    message: config.providerApiKey ? "Provider configuration is present." : "Provider API key is missing.",
+    message: config.providerApiKey
+      ? "前端 AI 配置可用。"
+      : "前端 AI API Key 未保存。Web 聊天不会使用服务器 .env 或本地 Codex 登录态。",
   });
 });
 
 settingsRouter.post("/sorftime/test", (_req, res) => {
-  const config = getRuntimeConfig();
+  const config = getRuntimeConfigForLocalAgent();
   res.json({
     ok: !!config.sorftimeMcpKey,
     message: config.sorftimeMcpKey ? "Sorftime MCP key is present." : "Sorftime MCP key is missing.",

@@ -129,6 +129,22 @@ test("evidence click previews source data without replacing the report body", as
   assert.match(rendered.container.textContent || "", /12000/);
 });
 
+test("report reader and evidence source are in a resizable split pane", async () => {
+  const rendered = await renderReact(<ReportWorkspace onClose={() => undefined} />);
+  cleanup = rendered.cleanup;
+
+  await new Promise((resolve) => setTimeout(resolve, 20));
+
+  const group = rendered.container.querySelector("#report-evidence-split");
+  const separator = rendered.container.querySelector("#report-evidence-resize-handle");
+  assert.ok(group);
+  assert.ok(separator);
+  assert.equal(separator.getAttribute("role"), "separator");
+  assert.equal(separator.getAttribute("aria-label"), "调整报告正文和证据来源宽度");
+  assert.ok(group.querySelector("#report-reader-panel .reader-surface"));
+  assert.ok(group.querySelector("#report-evidence-panel .artifact-evidence-panel"));
+});
+
 test("report workspace attaches evidence to the relevant report sections", async () => {
   const rendered = await renderReact(<ReportWorkspace onClose={() => undefined} />);
   cleanup = rendered.cleanup;

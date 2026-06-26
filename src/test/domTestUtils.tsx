@@ -13,9 +13,23 @@ export function setupDom(url = "http://localhost/") {
     url,
     pretendToBeVisual: true,
   });
+  class ResizeObserverPolyfill {
+    observe() {
+      // jsdom has no layout engine; tests only need components to mount.
+    }
+    unobserve() {
+      // jsdom has no layout engine; tests only need components to mount.
+    }
+    disconnect() {
+      // jsdom has no layout engine; tests only need components to mount.
+    }
+  }
   const globals = {
     window: dom.window,
     document: dom.window.document,
+    DOMRect: dom.window.DOMRect,
+    Node: dom.window.Node,
+    Element: dom.window.Element,
     HTMLElement: dom.window.HTMLElement,
     HTMLInputElement: dom.window.HTMLInputElement,
     HTMLTextAreaElement: dom.window.HTMLTextAreaElement,
@@ -25,6 +39,7 @@ export function setupDom(url = "http://localhost/") {
     KeyboardEvent: dom.window.KeyboardEvent,
     MouseEvent: dom.window.MouseEvent,
     navigator: dom.window.navigator,
+    ResizeObserver: dom.window.ResizeObserver || ResizeObserverPolyfill,
   };
   for (const [key, value] of Object.entries(globals)) {
     Object.defineProperty(globalThis, key, {
@@ -40,6 +55,11 @@ export function setupDom(url = "http://localhost/") {
   Object.defineProperty(dom.window.HTMLElement.prototype, "detachEvent", {
     configurable: true,
     value: () => undefined,
+  });
+  Object.defineProperty(dom.window, "ResizeObserver", {
+    configurable: true,
+    writable: true,
+    value: globals.ResizeObserver,
   });
   Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", {
     configurable: true,

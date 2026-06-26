@@ -40,6 +40,17 @@ export function AppShell() {
   const [reportWorkspaceOpen, setReportWorkspaceOpen] = useState(initialLocationState.reportWorkspaceOpen);
   const [initialReportPath, setInitialReportPath] = useState<string | null>(initialLocationState.initialReportPath);
 
+  const currentLocationState = useCallback((conversationId = activeConversationIdRef.current): WorkbenchLocationState => ({
+    settingsOpen,
+    reportWorkspaceOpen,
+    initialReportPath,
+    conversationId,
+  }), [initialReportPath, reportWorkspaceOpen, settingsOpen]);
+
+  function replaceWorkbenchLocation(state: WorkbenchLocationState) {
+    window.history.replaceState({}, "", buildWorkbenchUrl(state));
+  }
+
   const activateConversation = useCallback((id: string | null, options: { remember?: boolean } = {}) => {
     activeConversationIdRef.current = id;
     setActiveConversationId(id);
@@ -91,7 +102,10 @@ export function AppShell() {
             throw new Error(message);
           }
           const conversationId = response.headers.get("x-conversation-id");
-          if (conversationId) activateConversation(conversationId);
+          if (conversationId) {
+            activateConversation(conversationId);
+            replaceWorkbenchLocation(currentLocationState(conversationId));
+          }
           return response;
         },
         prepareSendMessagesRequest: ({ messages, body }) => ({
@@ -102,7 +116,7 @@ export function AppShell() {
           },
         }),
       }),
-    [activateConversation],
+    [activateConversation, currentLocationState],
   );
 
   const chat = useChat<WorkbenchMessage>({
@@ -130,8 +144,6 @@ export function AppShell() {
       const currentConversationId = activeConversationIdRef.current;
       if (currentConversationId) {
         writeActiveConversationId(currentConversationId);
-      } else if (items[0]) {
-        activateConversation(items[0].id);
       }
       await refreshReports();
     },
@@ -144,13 +156,15 @@ export function AppShell() {
     () => selectCurrentReport(chat.messages, reports, { conversationId: activeConversationId, runId: runStatus?.runId }),
     [activeConversationId, chat.messages, reports, runStatus?.runId],
   );
+  const currentConversationReports = currentReport.matched ? currentReport.artifacts : [];
 
-  async function loadConversation(id: string, options: { remember?: boolean } = {}) {
+  async function loadConversation(id: string, options: { remember?: boolean; updateUrl?: boolean } = {}) {
     setPendingConversationActionId(id);
     setConversationError(null);
     try {
       const detail = await getConversation(id);
       activateConversation(id, { remember: options.remember !== false });
+      if (options.updateUrl !== false) replaceWorkbenchLocation(currentLocationState(id));
       setToolEvents([]);
       setRunStatus(null);
       chat.setMessages(persistedMessagesToUi(detail.messages));
@@ -167,13 +181,14 @@ export function AppShell() {
       const items = await listConversations();
       if (cancelled) return;
       setConversations(items);
-      const restoreId = chooseConversationToRestore(items, readActiveConversationId(), null);
+      const restoreId = chooseConversationToRestore(items, initialLocationState.conversationId || readActiveConversationId(), null);
       if (!restoreId) return;
       setPendingConversationActionId(restoreId);
       try {
         const detail = await getConversation(restoreId);
         if (cancelled) return;
-        activateConversation(restoreId, { remember: false });
+        activateConversation(restoreId, { remember: !initialLocationState.conversationId });
+        if (initialLocationState.conversationId) replaceWorkbenchLocation({ ...initialLocationState, conversationId: restoreId });
         setToolEvents([]);
         setRunStatus(null);
         chat.setMessages(persistedMessagesToUi(detail.messages));
@@ -197,6 +212,16 @@ export function AppShell() {
       setSettingsOpen(next.settingsOpen);
       setReportWorkspaceOpen(next.reportWorkspaceOpen);
       setInitialReportPath(next.initialReportPath);
+      const nextConversationId = next.conversationId;
+      if (nextConversationId && nextConversationId !== activeConversationIdRef.current) {
+        loadConversation(nextConversationId, { remember: false, updateUrl: false }).catch(() => undefined);
+      }
+      if (!nextConversationId && activeConversationIdRef.current) {
+        activateConversation(null, { remember: false });
+        setToolEvents([]);
+        setRunStatus(null);
+        chat.setMessages([]);
+      }
     }
 
     window.addEventListener("popstate", syncFromLocation);
@@ -211,15 +236,15 @@ export function AppShell() {
   }
 
   function closeWorkbenchOverlay() {
-    navigateWorkbench({ settingsOpen: false, reportWorkspaceOpen: false, initialReportPath: null });
+    navigateWorkbench({ settingsOpen: false, reportWorkspaceOpen: false, initialReportPath: null, conversationId: activeConversationIdRef.current });
   }
 
   function openReports(path: string | null = null) {
-    navigateWorkbench({ settingsOpen: false, reportWorkspaceOpen: true, initialReportPath: path });
+    navigateWorkbench({ settingsOpen: false, reportWorkspaceOpen: true, initialReportPath: path, conversationId: activeConversationIdRef.current });
   }
 
   function openSettings() {
-    navigateWorkbench({ settingsOpen: true, reportWorkspaceOpen: false, initialReportPath: null });
+    navigateWorkbench({ settingsOpen: true, reportWorkspaceOpen: false, initialReportPath: null, conversationId: activeConversationIdRef.current });
   }
 
   async function selectConversation(id: string) {
@@ -228,6 +253,10 @@ export function AppShell() {
 
   async function startConversation() {
     activateConversation(null);
+    replaceWorkbenchLocation({ settingsOpen: false, reportWorkspaceOpen: false, initialReportPath: null, conversationId: null });
+    setSettingsOpen(false);
+    setReportWorkspaceOpen(false);
+    setInitialReportPath(null);
     setConversationError(null);
     setChatError(null);
     setToolEvents([]);
@@ -245,6 +274,7 @@ export function AppShell() {
       await deleteConversation(id, deleteArtifacts);
       if (activeConversationId === id) {
         activateConversation(null);
+        replaceWorkbenchLocation({ settingsOpen: false, reportWorkspaceOpen: false, initialReportPath: null, conversationId: null });
         chat.setMessages([]);
         setToolEvents([]);
         setRunStatus(null);
@@ -280,6 +310,7 @@ export function AppShell() {
       await archiveConversation(id);
       if (activeConversationId === id) {
         activateConversation(null);
+        replaceWorkbenchLocation({ settingsOpen: false, reportWorkspaceOpen: false, initialReportPath: null, conversationId: null });
         chat.setMessages([]);
       }
       await refreshConversations();
@@ -309,7 +340,8 @@ export function AppShell() {
         onDelete={removeConversation}
         onRename={renameCurrentConversation}
         onArchive={archiveCurrentConversation}
-        onOpenReports={() => openReports()}
+        onOpenReports={() => openReports(currentConversationReports[0]?.mainPath || null)}
+        currentReportCount={currentConversationReports.length}
         pendingActionId={pendingConversationActionId}
       />
       <div className="workbench-grid">

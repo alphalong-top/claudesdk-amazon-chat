@@ -20,6 +20,7 @@ export function ReportRail({
 }) {
   const orderedFiles = [...files].sort(compareArtifactsByRunTime);
   const directArtifact = current?.matched ? current.artifact : null;
+  const conversationArtifacts = current?.matched ? current.artifacts : [];
   const currentStatus = currentReportStatus(runStatus, current);
 
   return (
@@ -37,10 +38,10 @@ export function ReportRail({
       </div>
       {directArtifact ? (
         <button type="button" className="current-report-card" onClick={() => onOpen(directArtifact.mainPath)}>
-          <span>打开本次会话报告</span>
+          <span>打开本次会话最新报告</span>
           <strong>{artifactTitle(directArtifact)}</strong>
           <small>{artifactKindLabel(directArtifact)} · {formatArtifactTime(directArtifact)}</small>
-          <em>根据当前/历史会话内容自动匹配</em>
+          <em>本会话共 {conversationArtifacts.length || 1} 份产物</em>
         </button>
       ) : (
         <div className={`current-report-card current-report-card--status ${currentStatus.tone}`}>
@@ -50,7 +51,23 @@ export function ReportRail({
           {currentStatus.error ? <em>{currentStatus.error}</em> : null}
         </div>
       )}
-      <div className="report-list-heading">最近报告（非本次兜底）</div>
+      {conversationArtifacts.length > 0 ? (
+        <>
+          <div className="report-list-heading">本会话产物 · {conversationArtifacts.length} 份</div>
+          <div className="conversation-report-list">
+            {conversationArtifacts.map((artifact) => (
+              <button key={artifact.id} type="button" className="conversation-report-row" onClick={() => onOpen(artifact.mainPath)}>
+                <span className="report-kind">{artifactKindLabel(artifact).slice(0, 2)}</span>
+                <span className="report-main">
+                  <span className="report-name">{artifactTitle(artifact)}</span>
+                  <span className="report-group">{artifactKindLabel(artifact)} · {formatArtifactTime(artifact)}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+        </>
+      ) : null}
+      <div className="report-list-heading">{conversationArtifacts.length > 0 ? "最近其他报告" : "最近报告（非本次兜底）"}</div>
       <div className="report-list">
         {files.length === 0 ? (
           <p className="empty-note">分析完成后，报告会自动出现在这里。</p>

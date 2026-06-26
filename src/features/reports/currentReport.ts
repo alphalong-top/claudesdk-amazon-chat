@@ -4,6 +4,7 @@ import { compareArtifactsByRunTime } from "./artifactPresentation";
 
 export type CurrentReportSelection = {
   artifact: ArtifactSummary | null;
+  artifacts: ArtifactSummary[];
   matched: boolean;
   reason: "conversation" | "latest" | "empty";
 };
@@ -106,18 +107,20 @@ export function selectCurrentReport(
   context: CurrentReportContext = {},
 ): CurrentReportSelection {
   if (artifacts.length === 0) {
-    return { artifact: null, matched: false, reason: "empty" };
+    return { artifact: null, artifacts: [], matched: false, reason: "empty" };
   }
 
   const orderedArtifacts = [...artifacts].sort(compareArtifactsByRunTime);
   if (context.runId) {
     const runArtifact = orderedArtifacts.find((artifact) => artifact.runId === context.runId);
-    if (runArtifact) return { artifact: runArtifact, matched: true, reason: "conversation" };
+    if (runArtifact) return { artifact: runArtifact, artifacts: [runArtifact], matched: true, reason: "conversation" };
   }
 
   if (context.conversationId) {
-    const conversationArtifact = orderedArtifacts.find((artifact) => artifact.conversationId === context.conversationId);
-    if (conversationArtifact) return { artifact: conversationArtifact, matched: true, reason: "conversation" };
+    const conversationArtifacts = orderedArtifacts.filter((artifact) => artifact.conversationId === context.conversationId);
+    if (conversationArtifacts.length > 0) {
+      return { artifact: conversationArtifacts[0], artifacts: conversationArtifacts, matched: true, reason: "conversation" };
+    }
   }
 
   const text = recentConversationText(messages);
@@ -138,5 +141,5 @@ export function selectCurrentReport(
   }
 
   const matched = bestMatched && bestScore > 0;
-  return { artifact: bestArtifact, matched, reason: matched ? "conversation" : "latest" };
+  return { artifact: bestArtifact, artifacts: matched ? [bestArtifact] : [], matched, reason: matched ? "conversation" : "latest" };
 }

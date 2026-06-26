@@ -54,6 +54,7 @@ test("selectCurrentReport prefers artifact paths mentioned in the current conver
   ], [latest, current]);
 
   assert.equal(selected.artifact?.id, "current");
+  assert.deepEqual(selected.artifacts.map((item) => item.id), ["current"]);
   assert.equal(selected.matched, true);
   assert.equal(selected.reason, "conversation");
 });
@@ -71,6 +72,7 @@ test("selectCurrentReport falls back to the newest report when no conversation m
   const selected = selectCurrentReport([user("你好")], [older, newer]);
 
   assert.equal(selected.artifact?.id, "newer");
+  assert.deepEqual(selected.artifacts, []);
   assert.equal(selected.matched, false);
   assert.equal(selected.reason, "latest");
 });
@@ -120,6 +122,7 @@ test("selectCurrentReport prefers artifacts bound to the active run", () => {
   });
 
   assert.equal(selected.artifact?.id, "current-run");
+  assert.deepEqual(selected.artifacts.map((item) => item.id), ["current-run"]);
   assert.equal(selected.matched, true);
   assert.equal(selected.reason, "conversation");
 });
@@ -143,6 +146,42 @@ test("selectCurrentReport prefers artifacts bound to the active conversation", (
   });
 
   assert.equal(selected.artifact?.id, "current-conversation");
+  assert.deepEqual(selected.artifacts.map((item) => item.id), ["current-conversation"]);
+  assert.equal(selected.matched, true);
+  assert.equal(selected.reason, "conversation");
+});
+
+test("selectCurrentReport returns every artifact bound to the active conversation", () => {
+  const older = artifact({
+    id: "older-conversation-report",
+    conversationId: "conversation-1",
+    title: "helium_tank_for_balloons_US_20260626_101000",
+    mainPath: "product-research-reports/helium_tank_for_balloons_US_20260626_101000/report.md",
+    metadata: { folder: "product-research-reports/helium_tank_for_balloons_US_20260626_101000" },
+  });
+  const newer = artifact({
+    id: "newer-conversation-report",
+    conversationId: "conversation-1",
+    title: "balloons_US_20260626_111000",
+    mainPath: "category-reports/balloons_US_20260626_111000/report.md",
+    rootDir: "category-reports",
+    reportKind: "category-selection",
+    metadata: { folder: "category-reports/balloons_US_20260626_111000" },
+  });
+  const unrelated = artifact({
+    id: "unrelated",
+    conversationId: "conversation-2",
+    title: "garden_hose_US_20260627_090000",
+    mainPath: "product-research-reports/garden_hose_US_20260627_090000/report.md",
+    metadata: { folder: "product-research-reports/garden_hose_US_20260627_090000" },
+  });
+
+  const selected = selectCurrentReport([user("你好")], [older, unrelated, newer], {
+    conversationId: "conversation-1",
+  });
+
+  assert.equal(selected.artifact?.id, "newer-conversation-report");
+  assert.deepEqual(selected.artifacts.map((item) => item.id), ["newer-conversation-report", "older-conversation-report"]);
   assert.equal(selected.matched, true);
   assert.equal(selected.reason, "conversation");
 });

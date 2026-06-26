@@ -121,6 +121,50 @@ button {
   text-align: left;
 }
 
+.sidebar-report-button {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  border: 1px solid rgba(23, 108, 104, 0.24);
+  border-radius: 8px;
+  background: linear-gradient(180deg, rgba(23, 108, 104, 0.12), rgba(255, 255, 255, 0.82));
+  color: var(--ink);
+  padding: 11px;
+  text-align: left;
+}
+
+.sidebar-report-button > svg {
+  display: grid;
+  place-self: center;
+  color: var(--accent);
+}
+
+.sidebar-report-button span,
+.sidebar-report-button strong,
+.sidebar-report-button small {
+  display: block;
+  min-width: 0;
+}
+
+.sidebar-report-button strong,
+.sidebar-report-button small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sidebar-report-button strong {
+  font-size: 13px;
+  font-weight: 900;
+}
+
+.sidebar-report-button small {
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
 .new-chat-button,
 .primary-button {
   background: var(--accent);
@@ -886,10 +930,15 @@ a.secondary-button {
 }
 
 .timeline-list,
-.report-list {
+.report-list,
+.conversation-report-list {
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+.timeline-list,
+.report-list {
   min-height: 0;
   max-height: calc(100% - 150px);
   overflow: auto;
@@ -1005,7 +1054,14 @@ a.secondary-button {
   background: var(--danger);
 }
 
-.report-row {
+.conversation-report-list {
+  margin-bottom: 10px;
+  max-height: 156px;
+  overflow: auto;
+}
+
+.report-row,
+.conversation-report-row {
   display: grid;
   grid-template-columns: 46px minmax(0, 1fr);
   gap: 10px;
@@ -1015,6 +1071,11 @@ a.secondary-button {
   background: #fff;
   padding: 10px;
   text-align: left;
+}
+
+.conversation-report-row {
+  border-color: rgba(23, 108, 104, 0.2);
+  background: rgba(23, 108, 104, 0.06);
 }
 
 .report-kind {

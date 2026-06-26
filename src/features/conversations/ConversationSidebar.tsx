@@ -1,4 +1,4 @@
-import { Archive, FileText, Pencil, Trash2 } from "lucide-react";
+import { Archive, FileText, FolderOpen, Pencil, Trash2 } from "lucide-react";
 import type { ConversationListItem } from "../../api/conversations";
 import { conversationActionLabels } from "./conversationActions";
 
@@ -15,6 +15,7 @@ export function ConversationSidebar({
   onRename,
   onArchive,
   onOpenReports,
+  currentReportCount,
   pendingActionId,
 }: {
   conversations: ConversationListItem[];
@@ -25,6 +26,7 @@ export function ConversationSidebar({
   onRename: (id: string) => void;
   onArchive: (id: string) => void;
   onOpenReports: () => void;
+  currentReportCount?: number;
   pendingActionId?: string | null;
 }) {
   return (
@@ -37,6 +39,13 @@ export function ConversationSidebar({
         </div>
       </div>
       <button type="button" className="new-chat-button" onClick={onCreate}>新建调研</button>
+      <button type="button" className="sidebar-report-button" onClick={onOpenReports}>
+        <FolderOpen aria-hidden="true" size={18} strokeWidth={2.2} />
+        <span>
+          <strong>{currentReportCount ? "打开当前会话报告" : "查看报告工作台"}</strong>
+          <small>{currentReportCount ? `${currentReportCount} 份当前会话产物` : "报告、看板、源数据"}</small>
+        </span>
+      </button>
       <button type="button" className="sidebar-link" onClick={onOpenReports}>
         <FileText aria-hidden="true" size={15} strokeWidth={2.2} />
         <span>报告工作台</span>

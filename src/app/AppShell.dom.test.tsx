@@ -31,6 +31,16 @@ function uiMessageStreamResponse(conversationId: string) {
   });
 }
 
+function conversationListItem(id: string, title = id) {
+  return {
+    id,
+    title,
+    status: "active",
+    createdAt: Date.parse("2026-06-26T10:00:00Z"),
+    updatedAt: Date.parse("2026-06-26T10:10:00Z"),
+  };
+}
+
 beforeEach(() => {
   setupDom();
 });
@@ -104,6 +114,32 @@ test("initial load stays on a blank draft when no remembered conversation exists
   assert.equal(window.localStorage.getItem("amazonchat.activeConversationId"), null);
 });
 
+test("initial load opens the conversation named in the URL", async () => {
+  setupDom("http://localhost/?conversation=url-conversation");
+  let loadedConversationId: string | null = null;
+  globalThis.fetch = async (input) => {
+    const url = String(input);
+    if (url === "/api/conversations") return Response.json([conversationListItem("url-conversation", "URL 会话")]);
+    if (url === "/api/artifacts") return Response.json([]);
+    if (url === "/api/conversations/url-conversation") {
+      loadedConversationId = "url-conversation";
+      return Response.json({
+        ...conversationListItem("url-conversation", "URL 会话"),
+        messages: [{ id: "message-1", conversationId: "url-conversation", role: "user", content: "URL 打开的旧消息", metadata: {}, createdAt: Date.parse("2026-06-26T10:01:00Z") }],
+      });
+    }
+    return new Response("not found", { status: 404 });
+  };
+
+  const rendered = await renderReact(<AppShell />);
+  cleanup = rendered.cleanup;
+  await wait();
+
+  assert.equal(loadedConversationId, "url-conversation");
+  assert.equal(rendered.container.textContent?.includes("URL 打开的旧消息"), true);
+  assert.equal(window.location.search, "?conversation=url-conversation");
+});
+
 test("first message activates the conversation id returned by chat response", async () => {
   const chatBodies: Array<Record<string, unknown>> = [];
   globalThis.fetch = async (input, init) => {
@@ -131,4 +167,5 @@ test("first message activates the conversation id returned by chat response", as
 
   assert.equal(chatBodies[0]?.conversationId, null);
   assert.equal(window.localStorage.getItem("amazonchat.activeConversationId"), "conversation-from-chat");
+  assert.equal(window.location.search, "?conversation=conversation-from-chat");
 });

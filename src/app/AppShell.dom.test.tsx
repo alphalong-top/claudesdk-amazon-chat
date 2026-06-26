@@ -169,3 +169,50 @@ test("first message activates the conversation id returned by chat response", as
   assert.equal(window.localStorage.getItem("amazonchat.activeConversationId"), "conversation-from-chat");
   assert.equal(window.location.search, "?conversation=conversation-from-chat");
 });
+
+test("conversation report action is only shown for conversations with artifacts", async () => {
+  globalThis.fetch = async (input) => {
+    const url = String(input);
+    if (url === "/api/conversations") {
+      return Response.json([
+        conversationListItem("conversation-with-report", "Has report"),
+        conversationListItem("conversation-without-report", "No report"),
+      ]);
+    }
+    if (url === "/api/artifacts") {
+      return Response.json([
+        {
+          id: "artifact-1",
+          conversationId: "conversation-with-report",
+          runId: "run-1",
+          type: "report",
+          reportKind: "product-research",
+          title: "helium_tank_US_20260626_101000",
+          rootDir: "product-research-reports",
+          mainPath: "product-research-reports/helium_tank_US_20260626_101000/report.md",
+          metadata: { folder: "product-research-reports/helium_tank_US_20260626_101000" },
+          createdAt: Date.parse("2026-06-26T10:00:00Z"),
+          updatedAt: Date.parse("2026-06-26T10:10:00Z"),
+        },
+      ]);
+    }
+    if (url === "/api/conversations/conversation-with-report") {
+      return Response.json({ ...conversationListItem("conversation-with-report", "Has report"), messages: [] });
+    }
+    return new Response("not found", { status: 404 });
+  };
+
+  const rendered = await renderReact(<AppShell />);
+  cleanup = rendered.cleanup;
+  await wait();
+
+  const reportActions = rendered.container.querySelectorAll<HTMLButtonElement>(".conversation-actions [aria-label='报告']");
+  assert.equal(reportActions.length, 1);
+
+  await click(reportActions[0]);
+  await wait();
+
+  assert.equal(window.location.search.includes("conversation=conversation-with-report"), true);
+  assert.equal(window.location.search.includes("workspace=reports"), true);
+  assert.equal(window.location.search.includes("open="), true);
+});

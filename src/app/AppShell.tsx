@@ -157,6 +157,10 @@ export function AppShell() {
     [activeConversationId, chat.messages, reports, runStatus?.runId],
   );
   const currentConversationReports = currentReport.matched ? currentReport.artifacts : [];
+  const reportConversationIds = useMemo(
+    () => new Set(reports.map((artifact) => artifact.conversationId).filter((id): id is string => !!id)),
+    [reports],
+  );
 
   async function loadConversation(id: string, options: { remember?: boolean; updateUrl?: boolean } = {}) {
     setPendingConversationActionId(id);
@@ -323,10 +327,12 @@ export function AppShell() {
 
   async function openConversationReports(id: string) {
     const selected = selectCurrentReport([], reports, { conversationId: id });
+    const artifact = selected.artifacts[0];
+    if (!artifact) return;
     if (activeConversationIdRef.current !== id) {
       await loadConversation(id);
     }
-    openReports(selected.artifacts[0]?.mainPath || selected.artifact?.mainPath || null);
+    openReports(artifact.mainPath);
   }
 
   async function send(text: string) {
@@ -350,6 +356,7 @@ export function AppShell() {
         onArchive={archiveCurrentConversation}
         onOpenReports={() => openReports(currentConversationReports[0]?.mainPath || null)}
         onOpenConversationReports={openConversationReports}
+        reportConversationIds={reportConversationIds}
         currentReportCount={currentConversationReports.length}
         pendingActionId={pendingConversationActionId}
       />

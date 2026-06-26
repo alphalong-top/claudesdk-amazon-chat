@@ -25,11 +25,14 @@ function conversation(id: string, title: string) {
   };
 }
 
-test("sidebar keeps one global report entry and adds report action to each conversation", async () => {
+test("sidebar shows report actions only for conversations with reports", async () => {
   const opened: string[] = [];
   const rendered = await renderReact(
     <ConversationSidebar
-      conversations={[conversation("conversation-1", "Helium tanks")]}
+      conversations={[
+        conversation("conversation-with-report", "Helium tanks"),
+        conversation("conversation-without-report", "Casual chat"),
+      ]}
       activeId={null}
       onSelect={() => undefined}
       onCreate={() => undefined}
@@ -38,6 +41,7 @@ test("sidebar keeps one global report entry and adds report action to each conve
       onArchive={() => undefined}
       onOpenReports={() => opened.push("global")}
       onOpenConversationReports={(id) => opened.push(id)}
+      reportConversationIds={new Set(["conversation-with-report"])}
       currentReportCount={0}
     />,
   );
@@ -46,9 +50,11 @@ test("sidebar keeps one global report entry and adds report action to each conve
   assert.equal(rendered.container.querySelectorAll(".sidebar-report-button").length, 1);
   assert.equal(rendered.container.querySelector(".sidebar-link"), null);
 
-  const reportAction = rendered.container.querySelector<HTMLButtonElement>(".conversation-actions [aria-label='报告']");
-  assert.ok(reportAction);
+  const reportActions = rendered.container.querySelectorAll<HTMLButtonElement>(".conversation-actions [aria-label='报告']");
+  assert.equal(reportActions.length, 1);
+  const reportAction = reportActions[0];
   await click(reportAction);
 
-  assert.deepEqual(opened, ["conversation-1"]);
+  assert.deepEqual(opened, ["conversation-with-report"]);
+  assert.equal(rendered.container.textContent?.includes("Casual chat"), true);
 });

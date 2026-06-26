@@ -16,6 +16,7 @@ export function ConversationSidebar({
   onArchive,
   onOpenReports,
   onOpenConversationReports,
+  reportConversationIds,
   currentReportCount,
   pendingActionId,
 }: {
@@ -28,6 +29,7 @@ export function ConversationSidebar({
   onArchive: (id: string) => void;
   onOpenReports: () => void;
   onOpenConversationReports: (id: string) => void;
+  reportConversationIds?: ReadonlySet<string>;
   currentReportCount?: number;
   pendingActionId?: string | null;
 }) {
@@ -62,16 +64,18 @@ export function ConversationSidebar({
                 <small>{timeLabel(item.updatedAt)}</small>
               </button>
               <div className="conversation-actions">
-                <button
-                  type="button"
-                  className="icon-action"
-                  aria-label="报告"
-                  data-tooltip="报告"
-                  onClick={() => onOpenConversationReports(item.id)}
-                  disabled={pendingActionId === item.id}
-                >
-                  <FileText aria-hidden="true" size={15} strokeWidth={2.2} />
-                </button>
+                {reportConversationIds?.has(item.id) ? (
+                  <button
+                    type="button"
+                    className="icon-action"
+                    aria-label="报告"
+                    data-tooltip="报告"
+                    onClick={() => onOpenConversationReports(item.id)}
+                    disabled={pendingActionId === item.id}
+                  >
+                    <FileText aria-hidden="true" size={15} strokeWidth={2.2} />
+                  </button>
+                ) : null}
                 <button
                   type="button"
                   className="icon-action"

@@ -56,3 +56,71 @@ test("slash command menu fills the selected command before submit", async () => 
   await keyDown(textarea, "Enter");
   assert.deepEqual(sent, ["/review-analysis 请输入ASIN US"]);
 });
+
+test("renders run status and detailed failure context", async () => {
+  const rendered = await renderReact(
+    <ChatWorkspace
+      messages={[]}
+      status="ready"
+      error="Agent run failed\nSorftime authentication failed"
+      runStatus={{
+        runId: "run-1",
+        status: "failed",
+        provider: "codex",
+        model: "gpt-5.4",
+        error: "Sorftime authentication failed",
+        durationMs: 1200,
+      }}
+      onSend={() => undefined}
+      onStop={() => undefined}
+    />,
+  );
+  cleanup = rendered.cleanup;
+
+  assert.equal(rendered.container.textContent?.includes("Sorftime authentication failed"), true);
+  assert.equal(rendered.container.textContent?.includes("run-1"), false);
+  assert.equal(rendered.container.textContent?.includes("gpt-5.4"), false);
+});
+
+test("renders failure reason from run status even without top-level error", async () => {
+  const rendered = await renderReact(
+    <ChatWorkspace
+      messages={[]}
+      status="ready"
+      runStatus={{
+        runId: "run-2",
+        status: "failed",
+        provider: "codex",
+        model: "gpt-5.4",
+        error: "timeout while calling MCP",
+      }}
+      onSend={() => undefined}
+      onStop={() => undefined}
+    />,
+  );
+  cleanup = rendered.cleanup;
+
+  assert.equal(rendered.container.textContent?.includes("timeout while calling MCP"), true);
+  assert.equal(rendered.container.querySelector("[role='alert']") !== null, true);
+});
+
+test("shows a compact pending assistant state while waiting for streamed text", async () => {
+  const rendered = await renderReact(
+    <ChatWorkspace
+      messages={[
+        {
+          id: "user-1",
+          role: "user",
+          parts: [{ type: "text", text: "/product-research helium tank US" }],
+        },
+      ]}
+      status="streaming"
+      onSend={() => undefined}
+      onStop={() => undefined}
+    />,
+  );
+  cleanup = rendered.cleanup;
+
+  assert.equal(rendered.container.textContent?.includes("正在生成回答"), true);
+  assert.equal(rendered.container.querySelector(".typing-dots") !== null, true);
+});

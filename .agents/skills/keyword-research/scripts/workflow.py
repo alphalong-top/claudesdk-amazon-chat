@@ -118,11 +118,11 @@ class KeywordResearchWorkflow:
 
     def setup_output_dir(self):
         """设置输出目录"""
-        date_str = datetime.now().strftime('%Y%m%d')
+        run_str = datetime.now().strftime('%Y%m%d_%H%M%S')
         output_base = os.path.join(PROJECT_ROOT, 'keyword-reports')
         os.makedirs(output_base, exist_ok=True)
 
-        dir_name = f"{self.asin}_{self.site}_{date_str}"
+        dir_name = f"{self.asin}_{self.site}_{run_str}"
         self.output_dir = os.path.join(output_base, dir_name)
         os.makedirs(self.output_dir, exist_ok=True)
 

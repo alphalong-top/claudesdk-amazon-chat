@@ -21,6 +21,12 @@ export function ToolTimeline({
           {runStatus.durationMs ? <span>{Math.round(runStatus.durationMs / 1000)}s</span> : null}
         </div>
       )}
+      {runStatus?.status === "failed" && runStatus.error ? (
+        <div className="run-error-detail">
+          <strong>失败原因</strong>
+          <span>{runStatus.error}</span>
+        </div>
+      ) : null}
       <div className="timeline-list">
         {events.length === 0 ? (
           <p className="empty-note">工具调用会在这里折叠展示，不再污染主会话。</p>

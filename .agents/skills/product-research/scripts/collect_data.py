@@ -16,6 +16,7 @@ import sys
 import os
 import json
 import re
+import hashlib
 from datetime import datetime
 
 # 添加脚本目录到路径
@@ -37,16 +38,60 @@ def get_project_root():
     return os.getcwd()
 
 
+def ascii_slug(value, fallback_prefix):
+    """Build an ASCII-only folder slug; use a stable hash when text has no ASCII tokens."""
+    raw = (value or '').strip().lower()
+    slug = re.sub(r'[^a-z0-9]+', '_', raw)
+    slug = re.sub(r'_+', '_', slug).strip('_')
+    if not slug:
+        digest = hashlib.sha1(raw.encode('utf-8')).hexdigest()[:10]
+        slug = f'{fallback_prefix}_{digest}'
+    return slug[:80].strip('_') or fallback_prefix
+
+
 def create_output_dir(keyword, site):
     """创建输出目录（使用项目根目录）"""
-    date_str = datetime.now().strftime('%Y%m%d')
-    safe_keyword = keyword.replace(' ', '_').replace('/', '_')
+    now = datetime.now()
+    date_str = now.strftime('%Y%m%d')
+    run_str = now.strftime('%Y%m%d_%H%M%S')
+    safe_keyword = ascii_slug(keyword, 'keyword')
 
     project_root = get_project_root()
 
-    output_dir = os.path.join(project_root, 'product-research-reports', f'{safe_keyword}_{site}_{date_str}')
+    output_dir = os.path.join(project_root, 'product-research-reports', f'{safe_keyword}_{site}_{run_str}')
     raw_dir = os.path.join(output_dir, 'raw')
     os.makedirs(raw_dir, exist_ok=True)
+    return output_dir, raw_dir, date_str
+
+
+def find_latest_output_dir(keyword, site):
+    """查找同关键词同站点最近一次输出目录，用于 --final 复用采集结果。"""
+    safe_keyword = ascii_slug(keyword, 'keyword')
+    project_root = get_project_root()
+    reports_dir = os.path.join(project_root, 'product-research-reports')
+    prefix = f'{safe_keyword}_{site}_'
+    pattern = re.compile(rf'^{re.escape(prefix)}(\d{{8}})(?:_(\d{{6}}))?$')
+
+    matches = []
+    if os.path.isdir(reports_dir):
+        for name in os.listdir(reports_dir):
+            full_path = os.path.join(reports_dir, name)
+            if not os.path.isdir(full_path):
+                continue
+            match = pattern.match(name)
+            if not match:
+                continue
+            data_path = os.path.join(full_path, 'data.json')
+            if not os.path.exists(data_path):
+                continue
+            sort_key = f"{match.group(1)}{match.group(2) or '000000'}"
+            matches.append((sort_key, full_path, match.group(1)))
+
+    if not matches:
+        return None, None, None
+
+    _, output_dir, date_str = sorted(matches, key=lambda item: item[0], reverse=True)[0]
+    raw_dir = os.path.join(output_dir, 'raw')
     return output_dir, raw_dir, date_str
 
 

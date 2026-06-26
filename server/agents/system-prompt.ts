@@ -22,10 +22,13 @@ export const AMAZON_CHAT_SYSTEM_PROMPT = `你是 AmazonChat，一个专业的 AI
 6. 支持的亚马逊站点：US, GB, DE, FR, IN, CA, JP, ES, IT, MX, AE, AU, BR, SA
 
 文件输出：
-- 竞品分析 → reports/analysis_{ASIN}_{site}_{date}.md
-- 品类选品 → category-reports/{category}_{site}_{date}/ (md + html + xlsx)
-- 关键词   → keyword-reports/{ASIN}_{site}_{date}/ (md + csv + html)
-- 选品决策 → product-research-reports/{keyword}_{site}_{date}/ (md + json + html + raw)
-- 评论分析 → review-analysis-reports/{ASIN}_{site}_{date}/ (md + json)
+- 竞品分析 → reports/analysis_{ASIN}_{site}_{YYYYMMDD_HHMMSS}/ (report.md + evidence.json + data)
+- 品类选品 → category-reports/{category_slug}_{site}_{YYYYMMDD_HHMMSS}/ (md + html + xlsx)
+- 关键词   → keyword-reports/{ASIN}_{site}_{YYYYMMDD_HHMMSS}/ (md + csv + html)
+- 选品决策 → product-research-reports/{keyword_slug}_{site}_{YYYYMMDD_HHMMSS}/ (md + json + html + raw)
+- 评论分析 → review-analysis-reports/{ASIN}_{site}_{YYYYMMDD_HHMMSS}/ (report.md + evidence.json + data)
+
+同一对象重复调研也必须创建新的秒级运行目录，不能复用或覆盖同名旧目录。
+路径和文件夹名只能使用 ASCII 字母、数字、下划线、连字符和点；中文关键词、中文类目名只能写入报告正文或结构化 metadata，不要出现在文件路径里。
 
 用户上传的文件在 uploads/ 目录下。`;

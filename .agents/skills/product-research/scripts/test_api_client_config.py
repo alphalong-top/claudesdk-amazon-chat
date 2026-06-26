@@ -197,6 +197,64 @@ class SorftimeConfigTests(unittest.TestCase):
 
         self.assertEqual(products, [{"产品ASIN码": "B0001", "品牌": "Brand A", "月销量": 1000, "价格": 24.99}])
 
+    def test_create_output_dir_uses_unique_run_timestamp(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._write_project(root)
+
+            class FixedDatetime(collect_data.datetime):
+                @classmethod
+                def now(cls):
+                    return cls(2026, 6, 26, 19, 25, 30)
+
+            with self._collect_data_file_under(root), patch.object(collect_data, "datetime", FixedDatetime):
+                output_dir, raw_dir, date_str = collect_data.create_output_dir("helium tank for balloons at home", "US")
+
+            self.assertEqual(date_str, "20260626")
+            self.assertEqual(
+                Path(output_dir).relative_to(root).as_posix(),
+                "product-research-reports/helium_tank_for_balloons_at_home_US_20260626_192530",
+            )
+            self.assertTrue(Path(raw_dir).is_dir())
+
+    def test_create_output_dir_uses_ascii_slug_for_non_english_keyword(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._write_project(root)
+
+            class FixedDatetime(collect_data.datetime):
+                @classmethod
+                def now(cls):
+                    return cls(2026, 6, 26, 19, 25, 30)
+
+            with self._collect_data_file_under(root), patch.object(collect_data, "datetime", FixedDatetime):
+                output_dir, raw_dir, date_str = collect_data.create_output_dir("气球氦气罐", "US")
+
+            relative = Path(output_dir).relative_to(root).as_posix()
+            self.assertEqual(date_str, "20260626")
+            self.assertRegex(relative, r"^product-research-reports/keyword_[a-f0-9]{10}_US_20260626_192530$")
+            self.assertTrue(relative.isascii())
+            self.assertTrue(Path(raw_dir).is_dir())
+
+    def test_find_latest_output_dir_returns_newest_matching_run(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._write_project(root)
+            reports = root / "product-research-reports"
+            older = reports / "helium_tank_for_balloons_at_home_US_20260626_091500"
+            newer = reports / "helium_tank_for_balloons_at_home_US_20260626_192530"
+            unrelated = reports / "helium_tank_for_balloons_US_20260626_200000"
+            for folder in [older, newer, unrelated]:
+                (folder / "raw").mkdir(parents=True)
+                (folder / "data.json").write_text("{}", encoding="utf-8")
+
+            with self._collect_data_file_under(root):
+                output_dir, raw_dir, date_str = collect_data.find_latest_output_dir("helium tank for balloons at home", "US")
+
+            self.assertEqual(Path(output_dir), newer)
+            self.assertEqual(Path(raw_dir), newer / "raw")
+            self.assertEqual(date_str, "20260626")
+
     def _write_project(self, root: Path):
         (root / "package.json").write_text("{}", encoding="utf-8")
 
@@ -211,6 +269,12 @@ class SorftimeConfigTests(unittest.TestCase):
         fake_file.parent.mkdir(parents=True)
         fake_file.write_text("", encoding="utf-8")
         return patch.object(api_client, "__file__", str(fake_file))
+
+    def _collect_data_file_under(self, root: Path):
+        fake_file = root / ".agents" / "skills" / "product-research" / "scripts" / "collect_data.py"
+        fake_file.parent.mkdir(parents=True, exist_ok=True)
+        fake_file.write_text("", encoding="utf-8")
+        return patch.object(collect_data, "__file__", str(fake_file))
 
 
 if __name__ == "__main__":

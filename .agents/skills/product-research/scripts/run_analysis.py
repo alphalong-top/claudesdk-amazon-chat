@@ -20,7 +20,7 @@ from collections import defaultdict
 script_dir = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, script_dir)
 
-from collect_data import collect_data, create_output_dir, save_json
+from collect_data import collect_data, create_output_dir, find_latest_output_dir, save_json
 from api_client import SorftimeClient
 from evidence_manifest import write_evidence_manifest
 
@@ -531,7 +531,11 @@ def main():
 
     # --final 模式：仅渲染，不执行数据采集
     if args.final:
-        output_dir, raw_dir, date_str = create_output_dir(args.keyword, args.site)
+        output_dir, raw_dir, date_str = find_latest_output_dir(args.keyword, args.site)
+        if not output_dir or not raw_dir:
+            print(f"\n✗ 未找到已有采集目录: {args.keyword} ({args.site})")
+            print(f"ℹ️ 请先运行数据采集: python run_analysis.py \"{args.keyword}\" {args.site}")
+            return 1
 
         data_json_path = os.path.join(output_dir, 'data.json')
         if not os.path.exists(data_json_path):

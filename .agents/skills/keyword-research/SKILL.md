@@ -211,7 +211,7 @@ curl -s -X POST "https://mcp.sorftime.com?key={API_KEY}" \
 
 ```
 keyword-reports/
-└── {ASIN}_{Site}_{YYYYMMDD}/
+└── {ASIN}_{Site}_{YYYYMMDD_HHMMSS}/
     ├── report.md                    # Markdown 分析报告
     ├── evidence.json                # 报告工作台证据链索引
     ├── keywords.csv                 # 完整关键词词库（分类后）
@@ -222,6 +222,8 @@ keyword-reports/
     ├── categorized_summary.json     # 分类统计
     └── dashboard.html               # HTML 可视化仪表板
 ```
+
+目录名使用 ASIN、站点和秒级时间戳，必须保持 ASCII-only。
 
 #### 证据与口径要求
 
@@ -313,7 +315,7 @@ curl -s -X POST "https://mcp.sorftime.com?key={API_KEY}" \
 2. **数据去重**: 归一化处理（小写、去除特殊字符）
 3. **LLM 分类**: 批量处理，每批 150 个关键词
 4. **输出编码**: UTF-8，支持中文和特殊字符
-5. **报告命名**: `{ASIN}_{Site}_{YYYYMMDD}` 格式
+5. **报告命名**: `{ASIN}_{Site}_{YYYYMMDD_HHMMSS}` 格式，目录名必须 ASCII-only
 
 ---
 
@@ -373,7 +375,7 @@ curl -s -X POST "https://mcp.sorftime.com?key={API_KEY}" \
 
 ### 步骤 1: 查看分类提示词
 ```bash
-cat keyword-reports/{ASIN}_{Site}_{YYYYMMDD}/classification_prompt.txt
+cat keyword-reports/{ASIN}_{Site}_{YYYYMMDD_HHMMSS}/classification_prompt.txt
 ```
 
 ### 步骤 2: 将提示词发送给 Claude
@@ -382,7 +384,7 @@ cat keyword-reports/{ASIN}_{Site}_{YYYYMMDD}/classification_prompt.txt
 ### 步骤 3: 保存分类结果
 将 Claude 返回的 JSON 保存到：
 ```bash
-keyword-reports/{ASIN}_{Site}_{YYYYMMDD}/categorized_result.json
+keyword-reports/{ASIN}_{Site}_{YYYYMMDD_HHMMSS}/categorized_result.json
 ```
 
 ### 步骤 4: 重新生成报告
@@ -391,7 +393,7 @@ keyword-reports/{ASIN}_{Site}_{YYYYMMDD}/categorized_result.json
 
 #### 方式 1: 从报告目录内运行（自动检测）
 ```bash
-cd keyword-reports/{ASIN}_{Site}_{YYYYMMDD}/
+cd keyword-reports/{ASIN}_{Site}_{YYYYMMDD_HHMMSS}/
 python ../../.agents/skills/keyword-research/scripts/regenerate_reports.py
 ```
 

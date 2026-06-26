@@ -30,6 +30,7 @@ import json
 import subprocess
 import re
 import codecs
+import hashlib
 from datetime import datetime
 from collections import Counter
 from urllib.parse import parse_qs, urlparse
@@ -226,6 +227,17 @@ def safe_float(value, default=0.0):
         except ValueError:
             return default
     return default
+
+
+def ascii_slug(value, fallback_prefix):
+    """Build an ASCII-only folder slug; use a stable hash when text has no ASCII tokens."""
+    raw = (value or '').strip().lower()
+    slug = re.sub(r'[^a-z0-9]+', '_', raw)
+    slug = re.sub(r'_+', '_', slug).strip('_')
+    if not slug:
+        digest = hashlib.sha1(raw.encode('utf-8')).hexdigest()[:10]
+        slug = f'{fallback_prefix}_{digest}'
+    return slug[:80].strip('_') or fallback_prefix
 
 
 def fix_mojibake(text):
@@ -726,6 +738,15 @@ class CategoryAnalysisWorkflow:
         self.log(f"✓ Sorftime MCP Key 已配置 (长度: {len(MCP_KEY)})")
         return True
 
+    def setup_output_dir(self):
+        """创建每次运行唯一的输出目录。"""
+        now = datetime.now()
+        run_str = now.strftime('%Y%m%d_%H%M%S')
+        safe_name = ascii_slug(self.category, 'category')
+        self.output_dir = os.path.join(PROJECT_ROOT, 'category-reports', f'{safe_name}_{self.site}_{run_str}')
+        os.makedirs(self.output_dir, exist_ok=True)
+        print(f"\n输出目录: {self.output_dir}")
+
     def _curl_request(self, tool_name: str, arguments: dict) -> dict:
         """执行 MCP HTTP 请求，返回解析后的结果"""
         self.request_id += 1
@@ -1049,12 +1070,7 @@ class CategoryAnalysisWorkflow:
             return False
 
         # 创建输出目录
-        date_str = datetime.now().strftime('%Y%m%d')
-        safe_name = re.sub(r'[<>:"/\\|?*]', '_', self.category).replace(' ', '_')
-        safe_name = safe_name[:50]
-        self.output_dir = os.path.join(PROJECT_ROOT, 'category-reports', f'{safe_name}_{self.site}_{date_str}')
-        os.makedirs(self.output_dir, exist_ok=True)
-        print(f"\n输出目录: {self.output_dir}")
+        self.setup_output_dir()
 
         # 执行工作流
         success = True

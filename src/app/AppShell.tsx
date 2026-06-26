@@ -6,6 +6,7 @@ import { ChatWorkspace } from "../features/chat/ChatWorkspace";
 import { ToolTimeline } from "../features/chat/ToolTimeline";
 import { ConversationSidebar } from "../features/conversations/ConversationSidebar";
 import { deleteConversationLabel } from "../features/conversations/conversationActions";
+import { selectCurrentReport } from "../features/reports/currentReport";
 import { ReportRail } from "../features/reports/ReportRail";
 import { ReportWorkspace } from "../features/reports/ReportWorkspace";
 import { SettingsPage } from "../features/settings/SettingsPage";
@@ -78,6 +79,12 @@ export function AppShell() {
       }
       if (part.type === "data-run-status") {
         setRunStatus(part.data);
+        if (part.data.status === "failed") {
+          console.error("[Workbench][RunFailed]", part.data);
+        }
+        if (part.data.status === "completed") {
+          listArtifacts().then(setReports).catch(() => undefined);
+        }
       }
     },
     onFinish: async () => {
@@ -92,9 +99,14 @@ export function AppShell() {
       setReports(await listArtifacts());
     },
     onError: (error) => {
+      console.error("[Workbench][ChatError]", error);
       setChatError(error.message || "聊天请求失败");
     },
   });
+  const currentReport = useMemo(
+    () => selectCurrentReport(chat.messages, reports, { conversationId: activeConversationId, runId: runStatus?.runId }),
+    [activeConversationId, chat.messages, reports, runStatus?.runId],
+  );
 
   async function loadConversation(id: string, options: { remember?: boolean } = {}) {
     setPendingConversationActionId(id);
@@ -281,10 +293,10 @@ export function AppShell() {
         <button type="button" className="floating-settings-button" aria-label="系统配置" data-tooltip="系统配置" onClick={openSettings}>
           <Settings aria-hidden="true" size={18} strokeWidth={2.2} />
         </button>
-        <ChatWorkspace messages={chat.messages} status={chat.status} error={chatError} onSend={send} onStop={chat.stop} />
+        <ChatWorkspace messages={chat.messages} status={chat.status} error={chatError} runStatus={runStatus} onSend={send} onStop={chat.stop} />
         <div className="right-rail">
           <ToolTimeline runStatus={runStatus} events={toolEvents} />
-          <ReportRail files={reports} onOpen={openReport} onRefresh={refreshReports} />
+          <ReportRail files={reports} current={currentReport} runStatus={runStatus} onOpen={openReport} onRefresh={refreshReports} />
         </div>
       </div>
       {reportWorkspaceOpen ? (

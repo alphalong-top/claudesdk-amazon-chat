@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import type { WorkbenchMessage } from "../../types/workbench";
+import type { RunStatusData, WorkbenchMessage } from "../../types/workbench";
 import { shouldShowSettingsLink } from "./chatErrors";
 import { commandMenuOpen, filterWorkflowCommands, workflowCommands, type WorkflowCommand } from "./workflowCommands";
 
@@ -12,19 +12,44 @@ function messageText(message: WorkbenchMessage): string {
     .trim();
 }
 
-function ChatMessageView({ message }: { message: WorkbenchMessage }) {
+function ChatMessageView({ message, streaming }: { message: WorkbenchMessage; streaming?: boolean }) {
   const text = messageText(message);
   if (!text) return null;
 
   return (
-    <article className={`chat-message ${message.role}`}>
-      <div className="message-role">{message.role === "user" ? "你" : "智能体"}</div>
+    <article className={`chat-message ${message.role}${streaming ? " streaming" : ""}`}>
+      <div className="message-role">
+        <span>{message.role === "user" ? "你" : "智能体"}</span>
+        {streaming ? <small>正在生成</small> : null}
+      </div>
       <div className="message-body">
         {message.role === "assistant" ? (
-          <ReactMarkdown remarkPlugins={[remarkGfm]}>{text}</ReactMarkdown>
+          <>
+            <ReactMarkdown remarkPlugins={[remarkGfm]}>{text}</ReactMarkdown>
+            {streaming ? <span className="stream-cursor" aria-hidden="true" /> : null}
+          </>
         ) : (
           <p>{text}</p>
         )}
+      </div>
+    </article>
+  );
+}
+
+function PendingAssistantMessage() {
+  return (
+    <article className="chat-message assistant pending">
+      <div className="message-role">
+        <span>智能体</span>
+        <small>运行中</small>
+      </div>
+      <div className="message-body typing-indicator" aria-live="polite">
+        <span className="typing-dots" aria-hidden="true">
+          <i />
+          <i />
+          <i />
+        </span>
+        <span>正在生成回答</span>
       </div>
     </article>
   );
@@ -34,12 +59,14 @@ export function ChatWorkspace({
   messages,
   status,
   error,
+  runStatus,
   onSend,
   onStop,
 }: {
   messages: WorkbenchMessage[];
   status: string;
   error?: string | null;
+  runStatus?: RunStatusData | null;
   onSend: (text: string) => Promise<void> | void;
   onStop: () => Promise<void> | void;
 }) {
@@ -51,6 +78,25 @@ export function ChatWorkspace({
   const placeholder = useMemo(() => "输入 / 选择工作流，或直接描述你的调研需求", []);
   const commandSuggestions = useMemo(() => filterWorkflowCommands(input), [input]);
   const showCommandMenu = commandMenuOpen(input) && commandSuggestions.length > 0 && !busy;
+  const errorTitle = useMemo(() => {
+    if (!error) return runStatus?.status === "failed" ? "Agent run failed" : "";
+    return error.split("\n", 1)[0];
+  }, [error, runStatus?.status]);
+  const errorDetail = useMemo(() => {
+    const lines = error?.split("\n").slice(1).map((line) => line.trim()).filter(Boolean) || [];
+    const detail = lines.join("\n").trim();
+    if (detail) return detail;
+    if (runStatus?.status === "failed" && runStatus.error) return runStatus.error;
+    return "";
+  }, [error, runStatus?.status, runStatus?.error]);
+  const showFailureBanner = !!error || runStatus?.status === "failed";
+  const lastMessageWithTextIndex = useMemo(() => {
+    for (let index = messages.length - 1; index >= 0; index -= 1) {
+      if (messageText(messages[index])) return index;
+    }
+    return -1;
+  }, [messages]);
+  const showPendingAssistant = busy && (lastMessageWithTextIndex < 0 || messages[lastMessageWithTextIndex]?.role !== "assistant");
 
   function fillCommand(command: WorkflowCommand) {
     setInput(command.template);
@@ -94,14 +140,26 @@ export function ChatWorkspace({
             </div>
           </div>
         ) : (
-          messages.map((message) => <ChatMessageView key={message.id} message={message} />)
+          <>
+            {messages.map((message, index) => (
+              <ChatMessageView
+                key={message.id}
+                message={message}
+                streaming={busy && index === lastMessageWithTextIndex && message.role === "assistant"}
+              />
+            ))}
+            {showPendingAssistant ? <PendingAssistantMessage /> : null}
+          </>
         )}
       </main>
       <footer className="composer">
-        {error ? (
-          <div className="chat-error">
-            <span>{error}</span>
-            {shouldShowSettingsLink(error) ? <a href="/?workspace=settings">打开系统配置</a> : null}
+        {showFailureBanner ? (
+          <div className="chat-error" role="alert">
+            <div className="chat-error-copy">
+              <strong>{errorTitle || "Agent run failed"}</strong>
+              {errorDetail ? <span>{errorDetail}</span> : null}
+            </div>
+            {error && shouldShowSettingsLink(error) ? <a href="/?workspace=settings">打开系统配置</a> : null}
           </div>
         ) : null}
         {showCommandMenu ? (

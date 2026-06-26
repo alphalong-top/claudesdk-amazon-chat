@@ -5,7 +5,10 @@ import {
   artifactFolderLabel,
   artifactKindDescription,
   artifactKindLabel,
+  artifactRunDateLabel,
+  artifactRunTimestamp,
   artifactTitle,
+  compareArtifactsByRunTime,
   evidenceStatusLabel,
   fileDisplayName,
   filePurpose,
@@ -17,6 +20,8 @@ import {
 function summary(input: Partial<ArtifactSummary>): ArtifactSummary {
   return {
     id: "artifact-1",
+    conversationId: null,
+    runId: null,
     type: "report",
     reportKind: "product-research",
     title: "product_research_helium_tank_US_20260625_210000",
@@ -52,6 +57,45 @@ test("artifactPackageSummary describes a research package without exposing raw f
   assert.equal(
     artifactPackageSummary(summary({ title: "helium_tank_for_balloons_US_20260625", metadata: { fileCount: 11 } })),
     "产品深度调研 · 2026-06-25 · 11 个文件",
+  );
+});
+
+test("artifactRunTimestamp reads the workflow date from report names and folders", () => {
+  assert.equal(
+    new Date(artifactRunTimestamp(summary({ title: "helium_tank_for_balloons_US_20260626_185900" })) || 0).toISOString(),
+    "2026-06-26T18:59:00.000Z",
+  );
+  assert.equal(
+    new Date(artifactRunTimestamp(summary({
+      title: "helium tank",
+      mainPath: "category-reports/helium_tank_for_balloons_US_20260625/report.md",
+    })) || 0).toISOString(),
+    "2026-06-25T00:00:00.000Z",
+  );
+});
+
+test("artifactRunDateLabel includes minutes when the run folder has a timestamp", () => {
+  assert.equal(
+    artifactRunDateLabel(summary({ title: "helium_tank_for_balloons_US_20260626_192530" })),
+    "2026-06-26 19:25",
+  );
+});
+
+test("compareArtifactsByRunTime orders report packages by workflow date before database update time", () => {
+  const newerRunOlderDbUpdate = summary({
+    id: "newer-run",
+    title: "helium_tank_US_20260626",
+    updatedAt: Date.parse("2026-06-25T10:00:00Z"),
+  });
+  const olderRunNewerDbUpdate = summary({
+    id: "older-run",
+    title: "helium_tank_US_20260625",
+    updatedAt: Date.parse("2026-06-26T10:00:00Z"),
+  });
+
+  assert.deepEqual(
+    [olderRunNewerDbUpdate, newerRunOlderDbUpdate].sort(compareArtifactsByRunTime).map((item) => item.id),
+    ["newer-run", "older-run"],
   );
 });
 

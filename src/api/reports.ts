@@ -1,5 +1,7 @@
 export interface ArtifactSummary {
   id: string;
+  conversationId: string | null;
+  runId: string | null;
   type: string;
   reportKind: string | null;
   title: string;

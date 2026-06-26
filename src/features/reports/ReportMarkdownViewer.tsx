@@ -348,7 +348,23 @@ function contentEvidenceFor({
       const rankDiff = rankEvidenceKind(a.claimKind) - rankEvidenceKind(b.claimKind);
       if (rankDiff !== 0) return rankDiff;
       return a.claimText.localeCompare(b.claimText, "zh-Hans-CN");
-    });
+  });
+}
+
+export function evidenceForReportContent({
+  reportKind,
+  titleTrail,
+  content,
+  contentIndex = 0,
+  evidence,
+}: {
+  reportKind: string | null;
+  titleTrail: string[];
+  content: string;
+  contentIndex?: number;
+  evidence: EvidenceLink[];
+}): EvidenceLink[] {
+  return contentEvidenceFor({ reportKind, titleTrail, content, contentIndex, evidence });
 }
 
 function EvidenceChips({
@@ -359,10 +375,25 @@ function EvidenceChips({
   onOpenSource?: (path: string, jsonPath: string | null) => void;
 }) {
   if (evidence.length === 0) return null;
+  const [primaryEvidence, ...secondaryEvidence] = evidence;
 
   return (
-    <div className="report-block-evidence" aria-label="本段证据">
-      {evidence.map((item) => (
+    <div className="report-block-evidence" aria-label="本段出处">
+      <button
+        type="button"
+        className="report-evidence-trigger"
+        data-claim-id={primaryEvidence.claimId}
+        data-claim-kind={primaryEvidence.claimKind}
+        title={`${primaryEvidence.claimText}${primaryEvidence.jsonPath ? ` · ${primaryEvidence.jsonPath}` : ""}`}
+        aria-label={`查看出处：${primaryEvidence.claimText}`}
+        onClick={() => onOpenSource?.(primaryEvidence.sourceFilePath, primaryEvidence.jsonPath)}
+      >
+        <Link2 size={13} aria-hidden="true" />
+        <span>出处</span>
+        <strong>{evidence.length}</strong>
+      </button>
+      <div className="report-evidence-popover" role="list" aria-label="本段出处明细">
+        {[primaryEvidence, ...secondaryEvidence].map((item) => (
         <button
           key={item.id}
           type="button"
@@ -380,7 +411,8 @@ function EvidenceChips({
             <small>{item.sourceFilePath}{item.jsonPath ? ` · ${item.jsonPath}` : ""}</small>
           </span>
         </button>
-      ))}
+        ))}
+      </div>
     </div>
   );
 }

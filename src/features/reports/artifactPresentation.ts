@@ -48,9 +48,13 @@ function titleFromDatedRunFolder(value: string): string | null {
   return `${match[1].replace(/[_-]+/g, " ")} · ${match[2].toUpperCase()}`;
 }
 
-function runDateFromArtifact(artifact: ArtifactSummary): string | null {
+function runDatePartsFromArtifact(artifact: ArtifactSummary): RegExpMatchArray | null {
   const text = `${artifact.title} ${artifact.mainPath}`;
-  const match = text.match(/(20\d{2})(\d{2})(\d{2})/);
+  return text.match(/(20\d{2})(\d{2})(\d{2})(?:[_-]?(\d{2})(\d{2})(\d{2}))?/);
+}
+
+function runDateFromArtifact(artifact: ArtifactSummary): string | null {
+  const match = runDatePartsFromArtifact(artifact);
   if (!match) return null;
   return `${match[1]}-${match[2]}-${match[3]}`;
 }
@@ -75,6 +79,13 @@ export function artifactFolderLabel(artifact: ArtifactSummary): string {
   return typeof folder === "string" && folder && folder !== root ? `${rootLabel} / ${folder.split("/").pop()}` : rootLabel;
 }
 
+export function artifactFolderName(artifact: ArtifactSummary): string {
+  const parts = artifact.mainPath.split("/").filter(Boolean);
+  const folder = parts.length > 2 ? parts[1] : artifact.metadata.folder;
+  if (typeof folder === "string" && folder) return folder.split("/").filter(Boolean).pop() || folder;
+  return artifact.title || artifact.mainPath;
+}
+
 export function artifactKindLabel(artifact: ArtifactSummary): string {
   return KIND_LABELS[artifact.reportKind || ""] || ROOT_LABELS[artifact.rootDir] || artifact.reportKind || artifact.type;
 }
@@ -90,6 +101,40 @@ export function artifactPackageSummary(artifact: ArtifactSummary): string {
   if (runDate) parts.push(runDate);
   if (fileCount !== null) parts.push(`${fileCount} 个文件`);
   return parts.join(" · ");
+}
+
+export function artifactRunDateLabel(artifact: ArtifactSummary): string {
+  const match = runDatePartsFromArtifact(artifact);
+  if (!match) return formatArtifactTime(artifact);
+  const date = `${match[1]}-${match[2]}-${match[3]}`;
+  if (match[4] && match[5]) return `${date} ${match[4]}:${match[5]}`;
+  return date;
+}
+
+export function artifactFileCountLabel(artifact: ArtifactSummary): string {
+  const fileCount = metadataNumber(artifact.metadata.fileCount);
+  return fileCount === null ? "文件数未知" : `${fileCount} 个文件`;
+}
+
+export function artifactRunTimestamp(artifact: ArtifactSummary): number | null {
+  const match = runDatePartsFromArtifact(artifact);
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const hour = Number(match[4] || "00");
+  const minute = Number(match[5] || "00");
+  const second = Number(match[6] || "00");
+  return Date.UTC(year, month - 1, day, hour, minute, second);
+}
+
+export function compareArtifactsByRunTime(a: ArtifactSummary, b: ArtifactSummary): number {
+  const aRun = artifactRunTimestamp(a);
+  const bRun = artifactRunTimestamp(b);
+  const aTime = aRun ?? a.updatedAt ?? a.createdAt;
+  const bTime = bRun ?? b.updatedAt ?? b.createdAt;
+  if (aTime !== bTime) return bTime - aTime;
+  return (b.updatedAt || b.createdAt) - (a.updatedAt || a.createdAt);
 }
 
 export function formatArtifactTime(artifact: ArtifactSummary): string {

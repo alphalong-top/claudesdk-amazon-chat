@@ -142,6 +142,35 @@ class CategoryWorkflowConfigTests(unittest.TestCase):
             ],
         )
 
+    def test_workflow_output_dir_uses_unique_run_timestamp(self):
+        class FixedDatetime(workflow.datetime):
+            @classmethod
+            def now(cls):
+                return cls(2026, 6, 26, 19, 25, 30)
+
+        instance = workflow.CategoryAnalysisWorkflow("helium tank for balloons", "US")
+        with tempfile.TemporaryDirectory() as tmp, patch.object(workflow, "PROJECT_ROOT", tmp), patch.object(workflow, "datetime", FixedDatetime):
+            instance.setup_output_dir()
+
+            self.assertEqual(
+                Path(instance.output_dir).relative_to(tmp).as_posix(),
+                "category-reports/helium_tank_for_balloons_US_20260626_192530",
+            )
+
+    def test_workflow_output_dir_uses_ascii_slug_for_non_english_category(self):
+        class FixedDatetime(workflow.datetime):
+            @classmethod
+            def now(cls):
+                return cls(2026, 6, 26, 19, 25, 30)
+
+        instance = workflow.CategoryAnalysisWorkflow("氦气球罐", "US")
+        with tempfile.TemporaryDirectory() as tmp, patch.object(workflow, "PROJECT_ROOT", tmp), patch.object(workflow, "datetime", FixedDatetime):
+            instance.setup_output_dir()
+
+            relative = Path(instance.output_dir).relative_to(tmp).as_posix()
+            self.assertRegex(relative, r"^category-reports/category_[a-f0-9]{10}_US_20260626_192530$")
+            self.assertTrue(relative.isascii())
+
     def _write_project(self, root: Path):
         (root / "package.json").write_text("{}", encoding="utf-8")
 

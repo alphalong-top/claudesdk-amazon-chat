@@ -6,6 +6,17 @@ import { click, renderReact, setupDom } from "../../test/domTestUtils";
 
 let cleanup: (() => void) | null = null;
 
+function writeFrameDocument(frame: HTMLIFrameElement, bodyHtml: string, height: number) {
+  const frameDocument = frame.contentDocument;
+  assert.ok(frameDocument);
+  frameDocument.open();
+  frameDocument.write(`<!doctype html><html><body>${bodyHtml}</body></html>`);
+  frameDocument.close();
+  Object.defineProperty(frameDocument.documentElement, "scrollHeight", { configurable: true, value: height });
+  Object.defineProperty(frameDocument.body, "scrollHeight", { configurable: true, value: height });
+  return frameDocument;
+}
+
 const artifact = {
   id: "artifact-1",
   type: "report",
@@ -167,14 +178,114 @@ test("report workspace explains artifact packages and can return to chat", async
 
   assert.match(rendered.container.textContent || "", /调研产物包/);
   assert.match(rendered.container.textContent || "", /helium tank for balloons · US/);
-  assert.match(rendered.container.textContent || "", /产物关系/);
-  assert.match(rendered.container.textContent || "", /证据口径/);
+  assert.equal(rendered.container.querySelector(".artifact-summary-strip"), null);
 
   const returnButton = Array.from(rendered.container.querySelectorAll("button"))
     .find((button) => button.textContent === "返回聊天");
   assert.ok(returnButton);
   await click(returnButton);
   assert.equal(closed, true);
+});
+
+test("report workspace lists artifact packages by workflow kind and run date", async () => {
+  const artifact20260625 = {
+    ...artifact,
+    id: "artifact-20260625",
+    title: "helium_tank_for_balloons_US_20260625",
+    mainPath: "category-reports/helium_tank_for_balloons_US_20260625/report.md",
+    rootDir: "category-reports",
+    reportKind: "category-selection",
+    metadata: { folder: "category-reports/helium_tank_for_balloons_US_20260625", fileCount: 7 },
+    updatedAt: Date.parse("2026-06-26T12:10:00Z"),
+  };
+  const artifact20260626 = {
+    ...artifact,
+    id: "artifact-20260626",
+    title: "helium_tank_for_balloons_at_home_US_20260626",
+    mainPath: "product-research-reports/helium_tank_for_balloons_at_home_US_20260626/report.md",
+    metadata: { folder: "product-research-reports/helium_tank_for_balloons_at_home_US_20260626", fileCount: 37 },
+    updatedAt: Date.parse("2026-06-26T12:09:00Z"),
+  };
+  const artifact20260624 = {
+    ...artifact,
+    id: "artifact-20260624",
+    title: "helium_tank_for_balloons_US_20260624",
+    mainPath: "product-research-reports/helium_tank_for_balloons_US_20260624/report.md",
+    metadata: { folder: "product-research-reports/helium_tank_for_balloons_US_20260624", fileCount: 32 },
+    updatedAt: Date.parse("2026-06-26T12:08:00Z"),
+  };
+
+  globalThis.fetch = async (input) => {
+    const url = String(input);
+    if (url === "/api/artifacts") {
+      return Response.json([artifact20260625, artifact20260626, artifact20260624]);
+    }
+    if (url === "/api/artifacts/artifact-20260626") {
+      return Response.json({ artifact: artifact20260626, files: [{ ...files[0], artifactId: artifact20260626.id, path: artifact20260626.mainPath }], evidence: [] });
+    }
+    return new Response("not found", { status: 404 });
+  };
+
+  const rendered = await renderReact(<ReportWorkspace onClose={() => undefined} />);
+  cleanup = rendered.cleanup;
+
+  await new Promise((resolve) => setTimeout(resolve, 20));
+
+  const groups = Array.from(rendered.container.querySelectorAll(".artifact-kind-group"));
+  assert.equal(groups.length, 2);
+  assert.match(groups[0].textContent || "", /产品深度调研/);
+  assert.match(groups[1].textContent || "", /品类选品/);
+
+  const cards = Array.from(rendered.container.querySelectorAll(".artifact-list button"));
+  assert.equal(cards.length, 3);
+  assert.match(cards[0].textContent || "", /2026-06-26/);
+  assert.match(cards[0].textContent || "", /37 个文件/);
+  assert.match(cards[0].textContent || "", /helium tank for balloons at home · US/);
+  assert.equal(cards[0].querySelector(".artifact-card-title")?.getAttribute("title"), "helium tank for balloons at home · US");
+  assert.match(cards[1].textContent || "", /2026-06-24/);
+  assert.match(cards[2].textContent || "", /2026-06-25/);
+});
+
+test("report workspace groups artifact packages by workflow kind", async () => {
+  const categoryArtifact = {
+    ...artifact,
+    id: "artifact-category",
+    title: "helium_tank_for_balloons_US_20260625",
+    mainPath: "category-reports/helium_tank_for_balloons_US_20260625/report.md",
+    rootDir: "category-reports",
+    reportKind: "category-selection",
+    metadata: { folder: "category-reports/helium_tank_for_balloons_US_20260625", fileCount: 7 },
+  };
+  const productArtifact = {
+    ...artifact,
+    id: "artifact-product",
+    title: "helium_tank_for_balloons_at_home_US_20260626_192530",
+    mainPath: "product-research-reports/helium_tank_for_balloons_at_home_US_20260626_192530/report.md",
+    metadata: { folder: "product-research-reports/helium_tank_for_balloons_at_home_US_20260626_192530", fileCount: 37 },
+  };
+
+  globalThis.fetch = async (input) => {
+    const url = String(input);
+    if (url === "/api/artifacts") {
+      return Response.json([categoryArtifact, productArtifact]);
+    }
+    if (url === "/api/artifacts/artifact-product") {
+      return Response.json({ artifact: productArtifact, files: [{ ...files[0], artifactId: productArtifact.id, path: productArtifact.mainPath }], evidence: [] });
+    }
+    return new Response("not found", { status: 404 });
+  };
+
+  const rendered = await renderReact(<ReportWorkspace onClose={() => undefined} />);
+  cleanup = rendered.cleanup;
+
+  await new Promise((resolve) => setTimeout(resolve, 20));
+
+  const groups = Array.from(rendered.container.querySelectorAll(".artifact-kind-group"));
+  assert.equal(groups.length, 2);
+  assert.match(groups[0].textContent || "", /产品深度调研/);
+  assert.match(groups[0].textContent || "", /1 份/);
+  assert.match(groups[1].textContent || "", /品类选品/);
+  assert.match(groups[1].textContent || "", /1 份/);
 });
 
 test("report workspace puts the return action on the left side of the top bar", async () => {
@@ -196,7 +307,7 @@ test("evidence click previews source data without replacing the report body", as
   await new Promise((resolve) => setTimeout(resolve, 20));
 
   const evidenceButton = Array.from(rendered.container.querySelectorAll(".report-evidence-row button"))
-    .find((button) => button.textContent?.includes("Top100 月销量"));
+    .find((button) => button.getAttribute("data-claim-id") === "market-top100-sales");
   assert.ok(evidenceButton);
   await click(evidenceButton);
   await new Promise((resolve) => setTimeout(resolve, 20));
@@ -215,8 +326,7 @@ test("VOC evidence opens the raw review source, not only the summarized data", a
 
   const vocSection = rendered.container.querySelector('[data-section-key="voc差评分析"]');
   assert.ok(vocSection);
-  assert.match(vocSection.textContent || "", /VOC 总结来自差评维度归类/);
-  assert.match(vocSection.textContent || "", /VOC 维度归类可追溯到原始竞品差评文本/);
+  assert.match(vocSection.textContent || "", /出处/);
 
   const rawReviewButton = Array.from(vocSection.querySelectorAll("button"))
     .find((button) => button.getAttribute("data-claim-id") === "voc-raw-reviews");
@@ -256,9 +366,9 @@ test("report workspace attaches evidence to the relevant report sections", async
   const marketSection = rendered.container.querySelector('[data-section-key="市场概况"]');
   assert.ok(conclusionSection);
   assert.ok(marketSection);
-  assert.match(conclusionSection?.textContent || "", /选品决策评分为 4\.98/);
+  assert.match(conclusionSection?.textContent || "", /出处/);
   assert.doesNotMatch(conclusionSection?.textContent || "", /Top100 月销量为 12000/);
-  assert.match(marketSection?.textContent || "", /Top100 月销量为 12000/);
+  assert.match(marketSection?.textContent || "", /出处/);
 
   const marketEvidenceButton = Array.from(marketSection?.querySelectorAll("button") || [])
     .find((button) => button.getAttribute("data-claim-id") === "market-top100-sales");
@@ -270,33 +380,28 @@ test("report workspace attaches evidence to the relevant report sections", async
   assert.match(rendered.container.textContent || "", /12000/);
 });
 
-test("report workspace highlights the main report and dashboard as primary artifacts", async () => {
+test("report workspace exposes compact report and dashboard tabs without repeating all files", async () => {
   const rendered = await renderReact(<ReportWorkspace onClose={() => undefined} />);
   cleanup = rendered.cleanup;
 
   await new Promise((resolve) => setTimeout(resolve, 20));
 
-  const primary = rendered.container.querySelector(".primary-artifact-switcher");
+  const primary = rendered.container.querySelector(".artifact-view-tabs");
   assert.ok(primary);
-  assert.match(primary.textContent || "", /主报告/);
-  assert.match(primary.textContent || "", /选品分析看板/);
-  assert.match(primary.textContent || "", /阅读结论和逐段出处/);
-  assert.match(primary.textContent || "", /查看可视化指标/);
-
-  const secondaryTabs = rendered.container.querySelector(".file-tabs");
-  assert.ok(secondaryTabs);
-  assert.doesNotMatch(secondaryTabs.textContent || "", /主报告/);
-  assert.doesNotMatch(secondaryTabs.textContent || "", /选品分析看板/);
+  assert.match(primary.textContent || "", /正文与出处/);
+  assert.match(primary.textContent || "", /可视化指标/);
+  assert.equal(rendered.container.querySelector(".file-tabs"), null);
+  assert.equal(rendered.container.querySelector(".primary-artifact-switcher"), null);
 });
 
-test("dashboard keeps the evidence panel and exposes dashboard evidence shortcuts", async () => {
+test("dashboard opens directly without a repeated evidence shortcut block", async () => {
   const rendered = await renderReact(<ReportWorkspace onClose={() => undefined} />);
   cleanup = rendered.cleanup;
 
   await new Promise((resolve) => setTimeout(resolve, 20));
 
-  const dashboardButton = Array.from(rendered.container.querySelectorAll(".primary-artifact-card"))
-    .find((button) => button.textContent?.includes("选品分析看板"));
+  const dashboardButton = Array.from(rendered.container.querySelectorAll(".artifact-view-tab"))
+    .find((button) => button.textContent?.includes("可视化指标"));
   assert.ok(dashboardButton);
   await click(dashboardButton);
   await new Promise((resolve) => setTimeout(resolve, 20));
@@ -304,17 +409,77 @@ test("dashboard keeps the evidence panel and exposes dashboard evidence shortcut
   const surface = rendered.container.querySelector(".reader-surface");
   assert.ok(surface?.querySelector(".dashboard-reader"));
   assert.ok(surface?.querySelector(".dashboard-frame"));
-  assert.match(surface?.textContent || "", /看板证据入口/);
-  assert.match(surface?.textContent || "", /Top100 月销量为 12000/);
-  assert.match(rendered.container.textContent || "", /源证据/);
+  assert.doesNotMatch(surface?.textContent || "", /看板证据入口/);
+  assert.equal(surface?.querySelector(".dashboard-evidence-shortcuts"), null);
+  assert.match(rendered.container.textContent || "", /点击正文旁的“出处”/);
+});
 
-  const dashboardEvidenceButton = surface?.querySelector('[data-dashboard-evidence-id="market-top100-sales"]');
-  assert.ok(dashboardEvidenceButton);
-  await click(dashboardEvidenceButton);
+test("dashboard iframe expands to the loaded document height instead of nesting its own scrollbar", async () => {
+  const rendered = await renderReact(<ReportWorkspace onClose={() => undefined} />);
+  cleanup = rendered.cleanup;
+
   await new Promise((resolve) => setTimeout(resolve, 20));
 
-  assert.match(rendered.container.textContent || "", /当前证据来源/);
-  assert.match(rendered.container.textContent || "", /\$\.market\.sales/);
+  const dashboardButton = Array.from(rendered.container.querySelectorAll(".artifact-view-tab"))
+    .find((button) => button.textContent?.includes("可视化指标"));
+  assert.ok(dashboardButton);
+  await click(dashboardButton);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+
+  const frame = rendered.container.querySelector(".dashboard-frame") as HTMLIFrameElement | null;
+  assert.ok(frame);
+  writeFrameDocument(frame, "<main><section style=\"height: 1840px\">完整看板</section></main>", 1840);
+
+  frame.dispatchEvent(new Event("load"));
+  await new Promise((resolve) => setTimeout(resolve, 20));
+
+  assert.equal(frame.style.height, "1840px");
+  assert.equal(frame.getAttribute("scrolling"), "no");
+});
+
+test("dashboard attaches local evidence controls to matching visual sections", async () => {
+  const rendered = await renderReact(<ReportWorkspace onClose={() => undefined} />);
+  cleanup = rendered.cleanup;
+
+  await new Promise((resolve) => setTimeout(resolve, 20));
+
+  const dashboardButton = Array.from(rendered.container.querySelectorAll(".artifact-view-tab"))
+    .find((button) => button.textContent?.includes("可视化指标"));
+  assert.ok(dashboardButton);
+  await click(dashboardButton);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+
+  const frame = rendered.container.querySelector(".dashboard-frame") as HTMLIFrameElement | null;
+  assert.ok(frame);
+  const frameDocument = writeFrameDocument(frame, `
+    <section class="section">
+      <div class="section-title">市场概况</div>
+      <div class="kpi-grid">
+        <div class="kpi-card"><div class="label">Top100 月销量</div><div class="value">12,000</div></div>
+      </div>
+    </section>
+    <section class="section">
+      <div class="section-title">VOC 分析 - 用户痛点洞察</div>
+      <table><tbody><tr><td>容量虚标</td></tr></tbody></table>
+    </section>
+  `, 1200);
+
+  frame.dispatchEvent(new Event("load"));
+  await new Promise((resolve) => setTimeout(resolve, 20));
+
+  const marketControl = frameDocument.querySelector('[data-dashboard-evidence-ids~="market-top100-sales"]');
+  const vocControl = frameDocument.querySelector('[data-dashboard-evidence-ids~="voc-raw-reviews"]');
+  assert.ok(marketControl);
+  assert.ok(vocControl);
+  assert.equal(frameDocument.querySelector(".dashboard-evidence-shortcuts"), null);
+
+  const rawReviewButton = frameDocument.querySelector('[data-claim-id="voc-raw-reviews"]');
+  assert.ok(rawReviewButton);
+  await click(rawReviewButton);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+
+  assert.match(rendered.container.textContent || "", /competitor_reviews\.json/);
+  assert.match(rendered.container.textContent || "", /Only filled a few balloons/);
 });
 
 test("report workspace syncs the active file into the URL and can reset to the main report", async () => {
@@ -324,8 +489,8 @@ test("report workspace syncs the active file into the URL and can reset to the m
 
   await new Promise((resolve) => setTimeout(resolve, 20));
 
-  const dashboardButton = Array.from(rendered.container.querySelectorAll(".primary-artifact-card"))
-    .find((button) => button.textContent?.includes("选品分析看板"));
+  const dashboardButton = Array.from(rendered.container.querySelectorAll(".artifact-view-tab"))
+    .find((button) => button.textContent?.includes("可视化指标"));
   assert.ok(dashboardButton);
   await click(dashboardButton);
   await new Promise((resolve) => setTimeout(resolve, 20));

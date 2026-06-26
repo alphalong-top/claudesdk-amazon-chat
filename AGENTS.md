@@ -71,6 +71,17 @@ Write reports under:
 - `keyword-reports/`
 - `product-research-reports/`
 
+Use one unique run directory per workflow execution:
+
+- `/amazon-analyse {ASIN} {site}` -> `reports/analysis_{ASIN}_{site}_YYYYMMDD_HHMMSS/`
+- `/review-analysis {ASIN} {site}` -> `review-analysis-reports/{ASIN}_{site}_YYYYMMDD_HHMMSS/`
+- `/category-selection {category-or-nodeId} {site}` -> `category-reports/{category_slug}_{site}_YYYYMMDD_HHMMSS/`
+- `/keyword-research {ASIN} {site}` -> `keyword-reports/{ASIN}_{site}_YYYYMMDD_HHMMSS/`
+- `/product-research "{keyword}" {site}` -> `product-research-reports/{keyword_slug}_{site}_YYYYMMDD_HHMMSS/`
+
+Do not reuse or overwrite a same-day folder for repeated research of the same object.
+File and folder names must be ASCII-only. Store non-English category names or keywords in report content or metadata, not in paths.
+
 When the web UI cannot show a generated report, copy or link the final report into `reports/` or `review-analysis-reports/`.
 Do not duplicate normal product-research output into `reports/`; its canonical directory is `product-research-reports/`.
 

@@ -380,7 +380,7 @@ keywords = client.get_keyword_detail("US", "bluetooth speaker")
 
 ```
 product-research-reports/
-└── {category}_{site}_{YYYYMMDD}/
+└── {keyword_slug}_{site}_{YYYYMMDD_HHMMSS}/
     ├── report.md              # Markdown 完整报告（LLM 直接输出）
     ├── data.json              # 结构化数据（供 Dashboard 使用）
     ├── dashboard.html         # 可视化看板（脚本渲染）
@@ -390,6 +390,8 @@ product-research-reports/
         ├── trend.json         # 趋势数据
         └── keywords.json      # 关键词数据
 ```
+
+`keyword_slug` 由输入关键词生成，路径只使用 ASCII 字母、数字、下划线、连字符和点；中文关键词只写入报告正文或结构化数据。
 
 **data.json 结构**（简化版）：
 

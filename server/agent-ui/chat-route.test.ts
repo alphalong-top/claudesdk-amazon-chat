@@ -1,6 +1,14 @@
 import { strict as assert } from "node:assert";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { test } from "node:test";
-import { extractLastUserText, toUiMessages, validateWebChatRuntimeConfig } from "./chat-route.js";
+import { createConversation } from "../db/repositories/conversations.js";
+import { createRun } from "../db/repositories/runs.js";
+import { runMigrations } from "../db/migrate.js";
+import { bindRunArtifacts, extractLastUserText, formatAgentRunError, splitAssistantTextForDisplay, toUiMessages, validateWebChatRuntimeConfig } from "./chat-route.js";
+
+runMigrations();
 
 test("extractLastUserText reads the final user text from AI SDK messages", () => {
   const text = extractLastUserText({
@@ -100,4 +108,73 @@ test("validateWebChatRuntimeConfig requires frontend-saved Sorftime MCP key", ()
     }),
     "请先在系统配置中保存 Sorftime MCP Key。Web 聊天不会使用服务器 .env、.mcp.json 或 .codex/config.toml 作为兜底。",
   );
+});
+
+test("formatAgentRunError keeps the specific reason visible", () => {
+  assert.equal(formatAgentRunError(new Error("Sorftime authentication failed")), "Agent run failed\nSorftime authentication failed");
+  assert.equal(formatAgentRunError("timeout while calling MCP"), "Agent run failed\ntimeout while calling MCP");
+});
+
+test("splitAssistantTextForDisplay creates readable streaming chunks", () => {
+  const chunks = splitAssistantTextForDisplay("第一段内容。 第二段内容需要继续输出。\n\n第三段内容。");
+
+  assert.ok(chunks.length > 1);
+  assert.equal(chunks.join(""), "第一段内容。 第二段内容需要继续输出。\n\n第三段内容。");
+  assert.ok(chunks.every((chunk) => chunk.length <= 96));
+});
+
+test("bindRunArtifacts attaches newly generated reports to the current conversation and run", () => {
+  const previousCwd = process.cwd();
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "amazonchat-bind-run-"));
+  try {
+    process.chdir(root);
+    const conversation = createConversation({ title: "Artifact binding" });
+    const run = createRun({ conversationId: conversation.id, provider: "codex", model: "gpt-5.5" });
+    const reportDir = path.join(root, "product-research-reports", "helium_US_20260627_102030");
+    fs.mkdirSync(reportDir, { recursive: true });
+    fs.writeFileSync(path.join(reportDir, "report.md"), "# Report");
+    const roots = [{ rootDir: path.join(root, "product-research-reports"), publicPrefix: "product-research-reports", reportKind: "product-research" }];
+
+    const bound = bindRunArtifacts({
+      before: new Map(),
+      conversationId: conversation.id,
+      runId: run.id,
+      roots,
+    });
+
+    const artifact = bound.find((item) => item.mainPath === "product-research-reports/helium_US_20260627_102030/report.md");
+    assert.ok(artifact);
+    assert.equal(artifact.conversationId, conversation.id);
+    assert.equal(artifact.runId, run.id);
+  } finally {
+    process.chdir(previousCwd);
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("bindRunArtifacts does not bind reports that existed before the run", () => {
+  const previousCwd = process.cwd();
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "amazonchat-bind-existing-run-"));
+  try {
+    process.chdir(root);
+    const conversation = createConversation({ title: "Existing artifact binding" });
+    const run = createRun({ conversationId: conversation.id, provider: "codex", model: "gpt-5.5" });
+    const mainPath = "product-research-reports/old_US_20260626_102030/report.md";
+    const reportDir = path.join(root, "product-research-reports", "old_US_20260626_102030");
+    fs.mkdirSync(reportDir, { recursive: true });
+    fs.writeFileSync(path.join(reportDir, "report.md"), "# Old Report");
+    const roots = [{ rootDir: path.join(root, "product-research-reports"), publicPrefix: "product-research-reports", reportKind: "product-research" }];
+
+    const bound = bindRunArtifacts({
+      before: new Map([[mainPath, Date.now() - 1000]]),
+      conversationId: conversation.id,
+      runId: run.id,
+      roots,
+    });
+
+    assert.equal(bound.some((item) => item.mainPath === mainPath), false);
+  } finally {
+    process.chdir(previousCwd);
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });

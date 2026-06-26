@@ -180,6 +180,25 @@ export function listArtifacts(): ArtifactDto[] {
   return db.select().from(artifacts).orderBy(desc(artifacts.updatedAt)).all().map(toArtifactDto);
 }
 
+export function bindArtifactsToRun(input: { artifactIds: string[]; conversationId: string; runId: string }): ArtifactDto[] {
+  if (input.artifactIds.length === 0) return [];
+  db.update(artifacts)
+    .set({
+      conversationId: input.conversationId,
+      runId: input.runId,
+      updatedAt: now(),
+    })
+    .where(inArray(artifacts.id, input.artifactIds))
+    .run();
+
+  return db.select()
+    .from(artifacts)
+    .where(inArray(artifacts.id, input.artifactIds))
+    .orderBy(desc(artifacts.updatedAt))
+    .all()
+    .map(toArtifactDto);
+}
+
 export function deleteArtifactsNotIn(rootDirs: string[], mainPaths: string[]): void {
   if (rootDirs.length === 0) return;
   if (mainPaths.length === 0) {

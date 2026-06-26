@@ -205,11 +205,12 @@ test("report markdown viewer attaches evidence to the matching content block", a
   assert.match(decisionRow?.getAttribute("data-evidence-ids") || "", /decision-overall-score/);
   assert.match(decisionRow?.getAttribute("data-evidence-ids") || "", /decision-source-products/);
   assert.match(decisionRow?.getAttribute("data-evidence-ids") || "", /decision-source-voc/);
-  assert.match(decisionRow?.textContent || "", /原始产品样本/);
-  assert.match(decisionRow?.textContent || "", /原始竞品差评样本/);
+  assert.match(decisionRow?.querySelector(".report-evidence-trigger")?.textContent || "", /出处3/);
+  assert.match(decisionRow?.querySelector(".report-evidence-popover")?.textContent || "", /原始产品样本/);
+  assert.match(decisionRow?.querySelector(".report-evidence-popover")?.textContent || "", /原始竞品差评样本/);
   assert.match(marketRow?.getAttribute("data-evidence-ids") || "", /market-top100-sales/);
   assert.match(marketRow?.getAttribute("data-evidence-ids") || "", /market-source-products/);
-  assert.match(marketRow?.textContent || "", /原始产品样本/);
+  assert.match(marketRow?.querySelector(".report-evidence-trigger")?.textContent || "", /出处/);
   assert.match(keywordRow?.getAttribute("data-evidence-ids") || "", /keyword-source-raw/);
   assert.match(competitorRow?.getAttribute("data-evidence-ids") || "", /competitor-source-products/);
   assert.match(matrixRow?.getAttribute("data-evidence-ids") || "", /product-matrix-recommendations/);

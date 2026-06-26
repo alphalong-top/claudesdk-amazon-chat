@@ -63,15 +63,28 @@ async function main() {
   await page.getByRole("button", { name: "报告工作台" }).click();
   await page.getByRole("heading", { name: "报告工作台" }).waitFor();
   await page.getByText("调研产物包").waitFor();
-  await page.getByText("产物关系").waitFor();
-  await page.getByText("证据口径").waitFor();
+  await page.getByText("按报告运行日期从新到旧排列").waitFor();
+  const artifactGroups = page.locator(".artifact-kind-group");
+  await artifactGroups.first().waitFor();
+  const groupCount = await artifactGroups.count();
+  if (groupCount < 1) {
+    throw new Error("report workbench should group artifacts by workflow kind");
+  }
+  await page.getByText("产品深度调研").first().waitFor();
+  for (let index = 0; index < groupCount; index += 1) {
+    const dates = await artifactGroups.nth(index).locator("button .artifact-run-date").evaluateAll((nodes) => nodes.map((node) => node.textContent || ""));
+    const sortedDates = [...dates].sort().reverse();
+    if (dates.join("|") !== sortedDates.join("|")) {
+      throw new Error(`artifact group ${index + 1} should be sorted by run date, got ${JSON.stringify(dates)}`);
+    }
+  }
   await page.locator(".report-markdown").waitFor();
-  await page.locator(".report-evidence-row.has-evidence .report-evidence-chip").first().waitFor();
+  await page.locator(".report-evidence-row.has-evidence .report-evidence-trigger").first().waitFor();
   await page.screenshot({ path: new URL("reports.png", screenshotDir).pathname, fullPage: true });
 
-  const inlineEvidenceCount = await page.locator(".report-evidence-row.has-evidence .report-evidence-chip").count();
+  const inlineEvidenceCount = await page.locator(".report-evidence-row.has-evidence .report-evidence-trigger").count();
   if (inlineEvidenceCount > 0) {
-    await page.locator(".report-evidence-row.has-evidence .report-evidence-chip").first().click();
+    await page.locator(".report-evidence-row.has-evidence .report-evidence-trigger").first().click();
     await page.getByText("当前证据来源").waitFor();
     await page.locator(".inline-source-panel .source-viewer").waitFor();
     await page.screenshot({ path: new URL("report-inline-evidence.png", screenshotDir).pathname, fullPage: true });

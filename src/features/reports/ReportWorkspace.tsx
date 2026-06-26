@@ -1,11 +1,14 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
-import { getArtifact, listArtifacts, readArtifactFile, type ArtifactDetail, type ArtifactFile, type ArtifactSummary } from "../../api/reports";
+import { getArtifact, listArtifacts, readArtifactFile, type ArtifactDetail, type ArtifactFile, type ArtifactSummary, type EvidenceLink } from "../../api/reports";
 import {
+  artifactFileCountLabel,
+  artifactFolderName,
   artifactFolderLabel,
   artifactKindLabel,
-  artifactPackageSummary,
+  artifactRunDateLabel,
   artifactTitle,
+  compareArtifactsByRunTime,
   evidenceStatusLabel,
   fileDisplayName,
   filePurpose,
@@ -13,19 +16,9 @@ import {
   formatArtifactTime,
   roleCountLabel,
 } from "./artifactPresentation";
-import { EvidenceDrawer } from "./EvidenceDrawer";
-import { ReportMarkdownViewer } from "./ReportMarkdownViewer";
+import { evidenceForReportContent, ReportMarkdownViewer } from "./ReportMarkdownViewer";
 import { SourceDataViewer } from "./SourceDataViewer";
 import { provenanceLabel, provenanceTone } from "./provenance";
-
-function roleLabel(role: ArtifactFile["role"]) {
-  if (role === "main") return "主报告";
-  if (role === "dashboard") return "看板";
-  if (role === "data") return "数据";
-  if (role === "raw") return "原始";
-  if (role === "evidence") return "证据";
-  return "附件";
-}
 
 function fileUrl(path: string) {
   return `/api/artifacts/file/${encodeURIComponent(path)}`;
@@ -54,43 +47,252 @@ function syncReportPathToUrl(path: string) {
   window.history.replaceState({}, "", `/?${params.toString()}`);
 }
 
+function dashboardDocumentHeight(document: Document): number {
+  return Math.max(
+    document.documentElement?.scrollHeight || 0,
+    document.body?.scrollHeight || 0,
+    document.documentElement?.offsetHeight || 0,
+    document.body?.offsetHeight || 0,
+    680,
+  );
+}
+
+function injectDashboardEvidenceStyles(document: Document) {
+  if (document.getElementById("amazon-chat-dashboard-evidence-style")) return;
+  const style = document.createElement("style");
+  style.id = "amazon-chat-dashboard-evidence-style";
+  style.textContent = `
+    .section-title.has-dashboard-evidence {
+      position: relative;
+      padding-right: 92px;
+    }
+    .dashboard-section-evidence {
+      position: absolute;
+      top: 0;
+      right: 0;
+      z-index: 5;
+      display: inline-flex;
+      flex: 0 0 auto;
+    }
+    .dashboard-section-evidence-trigger {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      border: 1px solid rgba(23, 108, 104, 0.24);
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.94);
+      color: #176c68;
+      padding: 5px 8px;
+      white-space: nowrap;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .dashboard-section-evidence-trigger strong {
+      display: inline-grid;
+      place-items: center;
+      min-width: 18px;
+      height: 18px;
+      border-radius: 999px;
+      background: rgba(23, 108, 104, 0.1);
+      color: #176c68;
+      font-size: 11px;
+    }
+    .dashboard-section-evidence-popover {
+      position: absolute;
+      top: calc(100% + 8px);
+      right: 0;
+      z-index: 30;
+      display: none;
+      width: min(420px, 72vw);
+      max-height: 420px;
+      overflow: auto;
+      border: 1px solid #ddd8ce;
+      border-radius: 8px;
+      background: rgba(251, 250, 247, 0.98);
+      padding: 8px;
+      box-shadow: 0 18px 46px rgba(54, 50, 42, 0.16);
+    }
+    .dashboard-section-evidence:hover .dashboard-section-evidence-popover,
+    .dashboard-section-evidence:focus-within .dashboard-section-evidence-popover {
+      display: grid;
+      gap: 7px;
+    }
+    .dashboard-section-evidence-item {
+      display: grid;
+      gap: 4px;
+      width: 100%;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: #20211f;
+      padding: 8px;
+      text-align: left;
+      cursor: pointer;
+    }
+    .dashboard-section-evidence-item:hover,
+    .dashboard-section-evidence-item:focus-visible {
+      background: #f1ede4;
+      outline: none;
+    }
+    .dashboard-section-evidence-item strong {
+      font-size: 12px;
+      line-height: 1.35;
+    }
+    .dashboard-section-evidence-item small {
+      color: #70736d;
+      font-size: 11px;
+      line-height: 1.35;
+    }
+    .dashboard-section-evidence-kind {
+      width: fit-content;
+      border-radius: 999px;
+      padding: 3px 7px;
+      font-size: 11px;
+      font-weight: 800;
+    }
+    .dashboard-section-evidence-kind.source { background: rgba(23, 108, 104, 0.12); color: #176c68; }
+    .dashboard-section-evidence-kind.computed { background: rgba(183, 95, 50, 0.12); color: #9a4b26; }
+    .dashboard-section-evidence-kind.judgment { background: rgba(32, 33, 31, 0.1); color: #4a4b46; }
+  `;
+  document.head?.appendChild(style);
+}
+
+function dashboardEvidenceClass(kind: EvidenceLink["claimKind"]): string {
+  const tone = provenanceTone(kind);
+  if (tone === "source") return "source";
+  if (tone === "computed") return "computed";
+  return "judgment";
+}
+
+function removeDashboardEvidenceControls(document: Document) {
+  document.querySelectorAll(".dashboard-section-evidence").forEach((node) => node.remove());
+  document.querySelectorAll("[data-dashboard-evidence-ids]").forEach((node) => node.removeAttribute("data-dashboard-evidence-ids"));
+  document.querySelectorAll(".has-dashboard-evidence").forEach((node) => node.classList.remove("has-dashboard-evidence"));
+}
+
+function injectDashboardEvidenceControls({
+  document,
+  reportKind,
+  evidence,
+  onOpenSource,
+}: {
+  document: Document;
+  reportKind: string | null;
+  evidence: EvidenceLink[];
+  onOpenSource?: (path: string, jsonPath: string | null) => void;
+}) {
+  if (evidence.length === 0) return;
+  injectDashboardEvidenceStyles(document);
+  removeDashboardEvidenceControls(document);
+
+  const sections = Array.from(document.querySelectorAll<HTMLElement>(".section"));
+  for (const section of sections) {
+    const titleElement = section.querySelector<HTMLElement>(".section-title, h2, h3");
+    if (!titleElement) continue;
+    const title = (titleElement.childNodes[0]?.textContent || titleElement.textContent || "").trim();
+    if (!title) continue;
+    const sectionEvidence = evidenceForReportContent({
+      reportKind,
+      titleTrail: [title],
+      content: section.textContent || title,
+      evidence,
+    });
+    if (sectionEvidence.length === 0) continue;
+
+    section.setAttribute("data-dashboard-evidence-ids", sectionEvidence.map((item) => item.claimId).join(" "));
+
+    const wrapper = document.createElement("span");
+    wrapper.className = "dashboard-section-evidence";
+    wrapper.setAttribute("data-dashboard-evidence-ids", sectionEvidence.map((item) => item.claimId).join(" "));
+    wrapper.setAttribute("aria-label", "本看板区块出处");
+    titleElement.classList.add("has-dashboard-evidence");
+
+    const trigger = document.createElement("button");
+    trigger.type = "button";
+    trigger.className = "dashboard-section-evidence-trigger";
+    trigger.setAttribute("data-claim-id", sectionEvidence[0].claimId);
+    trigger.setAttribute("aria-label", `查看出处：${sectionEvidence[0].claimText}`);
+    trigger.innerHTML = `<span>出处</span><strong>${sectionEvidence.length}</strong>`;
+    trigger.addEventListener("click", () => onOpenSource?.(sectionEvidence[0].sourceFilePath, sectionEvidence[0].jsonPath));
+    wrapper.appendChild(trigger);
+
+    const popover = document.createElement("span");
+    popover.className = "dashboard-section-evidence-popover";
+    popover.setAttribute("role", "list");
+    popover.setAttribute("aria-label", "本看板区块出处明细");
+
+    for (const item of sectionEvidence) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "dashboard-section-evidence-item";
+      button.setAttribute("data-claim-id", item.claimId);
+      button.setAttribute("data-claim-kind", item.claimKind);
+      button.setAttribute("aria-label", `查看证据：${item.claimText}`);
+      button.addEventListener("click", () => onOpenSource?.(item.sourceFilePath, item.jsonPath));
+
+      const kind = document.createElement("span");
+      kind.className = `dashboard-section-evidence-kind ${dashboardEvidenceClass(item.claimKind)}`;
+      kind.textContent = provenanceLabel(item.claimKind);
+      button.appendChild(kind);
+
+      const text = document.createElement("strong");
+      text.textContent = item.claimText;
+      button.appendChild(text);
+
+      const source = document.createElement("small");
+      source.textContent = `${item.sourceFilePath}${item.jsonPath ? ` · ${item.jsonPath}` : ""}`;
+      button.appendChild(source);
+
+      popover.appendChild(button);
+    }
+
+    wrapper.appendChild(popover);
+    titleElement.appendChild(wrapper);
+  }
+}
+
 function DashboardReader({
   file,
+  reportKind,
   evidence,
   onOpenSource,
 }: {
   file: ArtifactFile;
-  evidence: ArtifactDetail["evidence"];
-  onOpenSource: (path: string, jsonPath: string | null) => void;
+  reportKind: string | null;
+  evidence: EvidenceLink[];
+  onOpenSource?: (path: string, jsonPath: string | null) => void;
 }) {
-  const dashboardEvidence = evidence.filter((item) => item.claimKind !== "agent_judgment").slice(0, 8);
+  const frameRef = useRef<HTMLIFrameElement | null>(null);
+
+  function enhanceDashboard() {
+    const frame = frameRef.current;
+    if (!frame) return;
+    try {
+      const document = frame.contentDocument;
+      if (!document) return;
+      injectDashboardEvidenceControls({ document, reportKind, evidence, onOpenSource });
+      frame.style.height = `${dashboardDocumentHeight(document)}px`;
+    } catch {
+      // Cross-origin or not-yet-ready iframes cannot be enhanced; keep the raw dashboard visible.
+    }
+  }
 
   return (
     <div className="dashboard-reader">
-      <section className="dashboard-evidence-shortcuts" aria-label="看板证据入口">
-        <div>
-          <strong>看板证据入口</strong>
-          <p>看板用于快速查看可视化指标；点击下方出处可在右侧打开支撑数据，主报告负责完整结论和逐段解释。</p>
-        </div>
-        <div className="dashboard-evidence-list">
-          {dashboardEvidence.length > 0 ? dashboardEvidence.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className="dashboard-evidence-chip"
-              data-dashboard-evidence-id={item.claimId}
-              onClick={() => onOpenSource(item.sourceFilePath, item.jsonPath)}
-            >
-              <span className={`provenance-badge ${provenanceTone(item.claimKind)}`}>{provenanceLabel(item.claimKind)}</span>
-              <strong>{item.claimText}</strong>
-              <small>{item.sourceFilePath}{item.jsonPath ? ` · ${item.jsonPath}` : ""}</small>
-            </button>
-          )) : (
-            <span className="dashboard-evidence-empty">当前看板还没有结构化证据索引。</span>
-          )}
-        </div>
-      </section>
-      <iframe className="dashboard-frame" title={file.path} src={fileUrl(file.path)} />
+      <iframe
+        ref={frameRef}
+        className="dashboard-frame"
+        title={file.path}
+        src={fileUrl(file.path)}
+        scrolling="no"
+        onLoad={() => {
+          enhanceDashboard();
+          window.setTimeout(enhanceDashboard, 50);
+          window.setTimeout(enhanceDashboard, 250);
+          window.setTimeout(enhanceDashboard, 1000);
+        }}
+      />
     </div>
   );
 }
@@ -115,13 +317,35 @@ export function ReportWorkspace({
   const [sourcePreviewFile, setSourcePreviewFile] = useState<ArtifactFile | null>(null);
   const [sourcePreviewContent, setSourcePreviewContent] = useState("");
   const [sourcePreviewJsonPath, setSourcePreviewJsonPath] = useState<string | null>(null);
+  const sortedArtifacts = useMemo(() => [...artifacts].sort(compareArtifactsByRunTime), [artifacts]);
+  const artifactGroups = useMemo(() => {
+    const groups: Array<{ key: string; label: string; items: ArtifactSummary[] }> = [];
+    const indexByKey = new Map<string, number>();
+    for (const artifact of sortedArtifacts) {
+      const key = artifact.reportKind || artifact.rootDir || artifact.type;
+      const label = artifactKindLabel(artifact);
+      const existingIndex = indexByKey.get(key);
+      if (existingIndex === undefined) {
+        indexByKey.set(key, groups.length);
+        groups.push({ key, label, items: [artifact] });
+      } else {
+        groups[existingIndex].items.push(artifact);
+      }
+    }
+    return groups;
+  }, [sortedArtifacts]);
+
+  function replaceArtifacts(items: ArtifactSummary[]) {
+    setArtifacts(items);
+    return [...items].sort(compareArtifactsByRunTime);
+  }
 
   useEffect(() => {
     listArtifacts().then((items) => {
-      setArtifacts(items);
+      const ordered = replaceArtifacts(items);
       if (!activeId) {
-        const matched = initialOpenPath ? items.find((item) => artifactContainsPath(item, initialOpenPath)) : null;
-        setActiveId((matched || items[0])?.id || null);
+        const matched = initialOpenPath ? ordered.find((item) => artifactContainsPath(item, initialOpenPath)) : null;
+        setActiveId((matched || ordered[0])?.id || null);
       }
     }).catch(() => undefined);
   }, [activeId, initialOpenPath]);
@@ -160,7 +384,6 @@ export function ReportWorkspace({
   const mainFile = useMemo(() => detail?.files.find((file) => file.path === detail.artifact.mainPath) || detail?.files.find((file) => file.role === "main") || null, [detail]);
   const dashboardFile = useMemo(() => detail?.files.find((file) => file.role === "dashboard") || null, [detail]);
   const primaryFiles = useMemo(() => [mainFile, dashboardFile].filter((file): file is ArtifactFile => !!file), [mainFile, dashboardFile]);
-  const secondaryFiles = useMemo(() => detail?.files.filter((file) => file.id !== mainFile?.id && file.id !== dashboardFile?.id) || [], [detail, mainFile, dashboardFile]);
   const roleCounts = useMemo(() => detail ? fileRoleSummary(detail.files) : null, [detail]);
   const hasSourceFiles = dataFiles.length > 0;
   const activeArtifact = detail?.artifact || artifacts.find((artifact) => artifact.id === activeId) || null;
@@ -215,18 +438,31 @@ export function ReportWorkspace({
         <div className="section-heading">
           <span>调研产物包</span>
           <div className="section-actions">
-            <button type="button" onClick={() => listArtifacts().then(setArtifacts)}>刷新</button>
+            <button type="button" onClick={() => listArtifacts().then(replaceArtifacts)}>刷新</button>
           </div>
         </div>
-        <p className="artifact-list-help">每一项代表一次工作流运行，里面包含主报告、看板、源数据和证据链。</p>
+        <p className="artifact-list-help">按报告运行日期从新到旧排列。每一项是一整次调研产物。</p>
         <div className="artifact-list">
-          {artifacts.map((artifact) => (
-            <button key={artifact.id} type="button" className={artifact.id === activeId ? "active" : ""} onClick={() => setActiveId(artifact.id)}>
-              <span className="artifact-kind-pill">{artifactKindLabel(artifact)}</span>
-              <strong>{artifactTitle(artifact)}</strong>
-              <span>{artifactPackageSummary(artifact)}</span>
-              <small>{artifactFolderLabel(artifact)}</small>
-            </button>
+          {artifactGroups.map((group) => (
+            <section key={group.key} className="artifact-kind-group" aria-label={group.label}>
+              <div className="artifact-kind-group-heading">
+                <span>{group.label}</span>
+                <small>{group.items.length} 份</small>
+              </div>
+              <div className="artifact-kind-group-list">
+                {group.items.map((artifact) => (
+                  <button key={artifact.id} type="button" className={artifact.id === activeId ? "active" : ""} onClick={() => setActiveId(artifact.id)}>
+                    <span className="artifact-card-top">
+                      <span className="artifact-kind-pill">{artifactKindLabel(artifact)}</span>
+                      <span className="artifact-run-date">{artifactRunDateLabel(artifact)}</span>
+                    </span>
+                    <strong className="artifact-card-title" title={artifactTitle(artifact)}>{artifactTitle(artifact)}</strong>
+                    <span className="artifact-card-meta">{artifactFileCountLabel(artifact)}</span>
+                    <small className="artifact-folder-hint" title={artifactFolderLabel(artifact)}>目录：{artifactFolderName(artifact)}</small>
+                  </button>
+                ))}
+              </div>
+            </section>
           ))}
         </div>
       </aside>
@@ -253,38 +489,19 @@ export function ReportWorkspace({
                     <a className="secondary-button" href={fileUrl(activeFile.path)} target="_blank" rel="noreferrer">原始文件</a>
                   </div>
                 </header>
-                <section className="artifact-summary-strip">
-                  <div>
-                    <strong>产物关系</strong>
-                    <p>当前选择的是一次 {artifactKindLabel(detail.artifact)} 工作流运行：{artifactPackageSummary(detail.artifact)}。下方标签页是这次运行生成的不同文件。</p>
-                  </div>
-                  <div>
-                    <strong>证据口径</strong>
-                    <p>{evidenceStatusLabel(detail.evidence.length, hasSourceFiles)}。报告正文里每个关键小节旁边会显示对应证据，点击后跳到原始源文件和 JSON path。</p>
-                  </div>
-                </section>
-                <section className="primary-artifact-switcher" aria-label="核心产物">
+                <section className="artifact-view-tabs" aria-label="核心产物">
                   {primaryFiles.map((file) => (
                     <button
                       key={file.id}
                       type="button"
-                      className={`primary-artifact-card ${file.id === activeFile.id ? "active" : ""}`}
+                      className={`artifact-view-tab ${file.id === activeFile.id ? "active" : ""}`}
                       onClick={() => openFileInReader(file)}
                     >
-                      <span>{file.role === "dashboard" ? "选品分析看板" : "主报告"}</span>
-                      <strong>{file.role === "dashboard" ? "查看可视化指标" : "阅读结论和逐段出处"}</strong>
-                      <small>{fileDisplayName(file)}</small>
+                      <span>{file.role === "dashboard" ? "看板" : "报告"}</span>
+                      <strong>{file.role === "dashboard" ? "可视化指标" : "正文与出处"}</strong>
                     </button>
                   ))}
                 </section>
-                <nav className="file-tabs">
-                  {secondaryFiles.map((file) => (
-                    <button key={file.id} type="button" className={file.id === activeFile.id ? "active" : ""} onClick={() => openFileInReader(file)}>
-                      <span>{roleLabel(file.role)}</span>
-                      <small>{fileDisplayName(file)}</small>
-                    </button>
-                  ))}
-                </nav>
                 <section className="reader-surface">
                   {activeFile.mediaType === "text/markdown" ? (
                     <ReportMarkdownViewer
@@ -294,7 +511,12 @@ export function ReportWorkspace({
                       onOpenSource={openEvidenceSource}
                     />
                   ) : activeFile.mediaType === "text/html" ? (
-                    <DashboardReader file={activeFile} evidence={detail.evidence} onOpenSource={openEvidenceSource} />
+                    <DashboardReader
+                      file={activeFile}
+                      reportKind={detail.artifact.reportKind}
+                      evidence={detail.evidence}
+                      onOpenSource={openEvidenceSource}
+                    />
                   ) : canRenderInline(activeFile) ? (
                     <SourceDataViewer
                       path={activeFile.path}
@@ -334,16 +556,22 @@ export function ReportWorkspace({
               </section>
             ) : (
               <>
-                <EvidenceDrawer evidence={detail?.evidence || []} onOpenSource={openEvidenceSource} />
-                <section className="source-file-list">
-                  <div className="section-heading"><span>源数据</span><span>{dataFiles.length}</span></div>
-                  {dataFiles.map((file) => (
-                    <button key={file.id} type="button" className={activeFile?.id === file.id ? "active" : ""} onClick={() => openFileInReader(file)}>
-                      <strong>{fileDisplayName(file)}</strong>
-                      <span>{filePurpose(file)}</span>
-                    </button>
-                  ))}
+                <section className="evidence-empty source-landing">
+                  <strong>点击正文旁的“出处”</strong>
+                  <p>右侧会打开该段结论对应的原始数据、脚本统计或 AI 判断来源。</p>
+                  <p>报告正文外不再重复罗列整份证据清单。</p>
                 </section>
+                <details className="source-file-disclosure">
+                  <summary>浏览源文件 <span>{dataFiles.length}</span></summary>
+                  <section className="source-file-list">
+                    {dataFiles.map((file) => (
+                      <button key={file.id} type="button" className={activeFile?.id === file.id ? "active" : ""} onClick={() => openFileInReader(file)}>
+                        <strong>{fileDisplayName(file)}</strong>
+                        <span>{filePurpose(file)}</span>
+                      </button>
+                    ))}
+                  </section>
+                </details>
               </>
             )}
           </aside>

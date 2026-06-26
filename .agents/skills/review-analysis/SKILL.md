@@ -10,7 +10,7 @@ description: "对亚马逊商品评论进行深度分析，自动识别产品痛
 | 步骤 | 操作 | 说明 |
 |------|------|------|
 | 1. 获取API密钥 | 读取 `.mcp.json` | 获取 Sorftime API 密钥 |
-| 2. 创建报告目录 | mkdir + data子目录 | 创建 `review-analysis-reports/{ASIN}_{站点}_{日期}/data/` |
+| 2. 创建报告目录 | mkdir + data子目录 | 创建 `review-analysis-reports/{ASIN}_{站点}_{YYYYMMDD_HHMMSS}/data/` |
 | 3. 获取产品数据 | `product_detail` API | 验证ASIN并获取产品信息，保存原始SSE数据 |
 | 4. 获取评论数据 | `product_reviews` API | 获取全部评论数据，保存原始SSE数据 |
 | 5. 解析并分类差评 | 内存处理 | 提取1-3星评论，按痛点分类 |
@@ -21,7 +21,7 @@ description: "对亚马逊商品评论进行深度分析，自动识别产品痛
 
 ```
 review-analysis-reports/
-└── {ASIN}_{站点}_{YYYYMMDD}/
+└── {ASIN}_{站点}_{YYYYMMDD_HHMMSS}/
     ├── report.md                              # 完整分析报告（Markdown）
     ├── evidence.json                          # 报告工作台证据链索引
     └── data/                                  # 原始数据和分析结果
@@ -29,6 +29,8 @@ review-analysis-reports/
         ├── raw_reviews_sse.txt                # 原始评论SSE响应
         └── negative_reviews_analysis.json     # 差评分析结构化数据
 ```
+
+路径和文件夹名只能使用 ASCII 字母、数字、下划线、连字符和点；中文内容只写入报告正文或结构化数据，不要出现在文件路径里。
 
 ## 证据与口径要求
 
@@ -101,7 +103,7 @@ Read("D:/amazon-mcp/.mcp.json")
 
 ```bash
 # 创建报告目录和数据子目录
-REPORT_DIR="D:/amazon-mcp/reports/review-analysis/{ASIN}_{站点}_20260315"
+REPORT_DIR="review-analysis-reports/{ASIN}_{站点}_$(date +%Y%m%d_%H%M%S)"
 mkdir -p "$REPORT_DIR/data"
 ```
 

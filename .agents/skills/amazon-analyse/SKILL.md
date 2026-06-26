@@ -183,10 +183,10 @@ curl -s -X POST "https://mcp.sorftime.com?key=YOUR_API_KEY" \
 1. **终端输出**：直接在对话中展示完整报告
 2. **文档保存**：将报告保存为 Markdown 文件供后续查阅
 
-**报告文件命名规则**：
+**报告目录命名规则**：
 ```
-analysis_{ASIN}_{站点}_{日期}.md
-例如: analysis_B07PQFT83F_US_20260302.md
+analysis_{ASIN}_{站点}_{YYYYMMDD_HHMMSS}/
+例如: analysis_B07PQFT83F_US_20260302_153045/
 ```
 
 **保存位置**：
@@ -197,7 +197,7 @@ analysis_{ASIN}_{站点}_{日期}.md
 **推荐目录结构**：
 ```
 reports/
-└── analysis_{ASIN}_{站点}_{YYYYMMDD}/
+└── analysis_{ASIN}_{站点}_{YYYYMMDD_HHMMSS}/
     ├── report.md                 # Markdown 分析报告
     ├── evidence.json             # 报告工作台证据链索引
     └── data/
@@ -213,8 +213,10 @@ reports/
 # 1. 先检查/创建 reports 目录
 mkdir -p reports/
 
-# 2. 生成报告文件路径（使用当前日期）
-FILENAME="reports/analysis_${ASIN}_${站点}_$(date +%Y%m%d).md"
+# 2. 生成每次运行唯一的 ASCII 目录和报告文件路径
+REPORT_DIR="reports/analysis_${ASIN}_${站点}_$(date +%Y%m%d_%H%M%S)"
+mkdir -p "$REPORT_DIR/data"
+FILENAME="$REPORT_DIR/report.md"
 
 # 3. 使用 Write 工具保存完整报告内容
 Write $FILENAME
@@ -222,9 +224,10 @@ Write $FILENAME
 
 **报告保存最佳实践**：
 1. 每次分析都保存独立文件，便于历史对比
-2. 文件名包含日期，支持多次分析同一产品
+2. 目录名包含秒级时间戳，支持同一天多次分析同一产品
 3. 报告开头包含分析时间戳，确保数据时效性
-4. 建议定期整理旧报告，归档到 `reports/archive/` 目录
+4. 路径只使用 ASCII 字母、数字、下划线、连字符和点；中文内容只写入报告正文或 data/metadata
+5. 建议定期整理旧报告，归档到 `reports/archive/` 目录
 
 #### 按照以下结构输出完整分析报告：
 

@@ -3,8 +3,12 @@ import express from "express";
 import { createUIMessageStream, pipeUIMessageStreamToResponse, type UIMessage } from "ai";
 import { AgentSession } from "../agent-client.js";
 import { appendMessage, createConversation, getConversation, type MessageDto } from "../db/repositories/conversations.js";
+import { bindArtifactsToRun } from "../db/repositories/artifacts.js";
 import { createRun, createToolEvent, finishRun, finishRunningToolEvents } from "../db/repositories/runs.js";
+import { ingestReports } from "../reports/ingest.js";
+import type { ReportRoot } from "../reports/scan.js";
 import { getRuntimeConfigForWebChat, resolveWebChatFallbackOptions, type RuntimeConfig } from "../settings/runtime-config.js";
+import { redactSecretText } from "../security/crypto.js";
 import { validateWorkflowCommandText } from "./command-validation.js";
 import { agentToolMessageToData } from "./codex-event-adapter.js";
 import type { ArtifactCreatedData, RunStatusData, ToolEventData } from "./events.js";
@@ -73,6 +77,59 @@ function conversationTitleFrom(text: string): string {
 function getConversationId(payload: unknown): string | null {
   if (!isRecord(payload)) return null;
   return typeof payload.conversationId === "string" ? payload.conversationId : null;
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+export function reportSnapshot(roots?: ReportRoot[]): Map<string, number> {
+  return new Map(ingestReports(roots).map((artifact) => [artifact.mainPath, artifact.updatedAt]));
+}
+
+export function bindRunArtifacts(input: { before: Map<string, number>; conversationId: string; runId: string; roots?: ReportRoot[] }) {
+  const after = ingestReports(input.roots);
+  const changedArtifactIds = after
+    .filter((artifact) => !input.before.has(artifact.mainPath))
+    .map((artifact) => artifact.id);
+
+  return bindArtifactsToRun({
+    artifactIds: changedArtifactIds,
+    conversationId: input.conversationId,
+    runId: input.runId,
+  });
+}
+
+export function splitAssistantTextForDisplay(text: string): string[] {
+  const chunks: string[] = [];
+  const normalized = text.replace(/\r\n/g, "\n");
+  let index = 0;
+
+  while (index < normalized.length) {
+    const remaining = normalized.slice(index);
+    const matches = [
+      remaining.search(/\n{2,}/),
+      remaining.search(/[。！？.!?]\s+/),
+      remaining.search(/\n/),
+    ].filter((value) => value >= 0 && value <= 96);
+    const size = matches.length ? Math.min(...matches) + 1 : Math.min(72, remaining.length);
+    chunks.push(remaining.slice(0, size));
+    index += size;
+  }
+
+  return chunks.filter(Boolean);
+}
+
+function extractAgentErrorDetail(error: unknown): string {
+  if (error instanceof Error) return redactSecretText(error.message).trim();
+  if (typeof error === "string") return redactSecretText(error).trim();
+  if (isRecord(error) && typeof error.message === "string") return redactSecretText(error.message).trim();
+  return redactSecretText(String(error)).trim();
+}
+
+export function formatAgentRunError(error: unknown): string {
+  const detail = extractAgentErrorDetail(error);
+  return detail ? `Agent run failed\n${detail}` : "Agent run failed";
 }
 
 export function validateWebChatRuntimeConfig(
@@ -145,6 +202,7 @@ chatRouter.post("/", async (req, res) => {
   let assistantText = "";
   let textPartId: string | null = null;
   let runFinished = false;
+  const artifactsBeforeRun = reportSnapshot();
 
   res.setHeader("x-conversation-id", conversation.id);
   res.setHeader("x-run-id", run.id);
@@ -175,7 +233,10 @@ chatRouter.post("/", async (req, res) => {
               writer.write({ type: "text-start", id: textPartId });
             }
             assistantText += message.content;
-            writer.write({ type: "text-delta", id: textPartId, delta: message.content });
+            for (const delta of splitAssistantTextForDisplay(message.content)) {
+              writer.write({ type: "text-delta", id: textPartId, delta });
+              if (delta.length > 18) await sleep(16);
+            }
           }
 
           if (message.type === "tool_use") {
@@ -194,10 +255,18 @@ chatRouter.post("/", async (req, res) => {
           if (message.type === "result") {
             const status = message.success ? "completed" : "failed";
             finishRunningToolEvents(run.id, message.success ? "done" : "failed");
+            const errorDetail = message.success ? undefined : "Agent run failed";
             const finishedRun = finishRun(run.id, {
               status,
-              errorMessage: message.success ? undefined : "Agent run failed",
+              errorMessage: errorDetail,
             });
+            if (message.success) {
+              bindRunArtifacts({
+                before: artifactsBeforeRun,
+                conversationId: conversation.id,
+                runId: run.id,
+              });
+            }
             runFinished = true;
             writer.write({
               type: "data-run-status",
@@ -217,7 +286,8 @@ chatRouter.post("/", async (req, res) => {
 
           if (message.type === "error") {
             finishRunningToolEvents(run.id, "failed");
-            finishRun(run.id, { status: "failed", errorMessage: message.error || "unknown agent error" });
+            const errorDetail = extractAgentErrorDetail(message.error || "unknown agent error");
+            finishRun(run.id, { status: "failed", errorMessage: errorDetail });
             runFinished = true;
             writer.write({
               type: "data-run-status",
@@ -227,16 +297,16 @@ chatRouter.post("/", async (req, res) => {
                 status: "failed",
                 provider: runtimeConfig.provider,
                 model: runtimeConfig.model,
-                error: message.error || "unknown agent error",
+                error: errorDetail,
               },
               transient: false,
             });
-            writer.write({ type: "error", errorText: "Agent run failed" });
+            writer.write({ type: "error", errorText: formatAgentRunError(errorDetail) });
             break;
           }
         }
       } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
+        const message = extractAgentErrorDetail(error);
         finishRunningToolEvents(run.id, "failed");
         finishRun(run.id, { status: "failed", errorMessage: message });
         runFinished = true;
@@ -248,11 +318,11 @@ chatRouter.post("/", async (req, res) => {
             status: "failed",
             provider: runtimeConfig.provider,
             model: runtimeConfig.model,
-            error: "Agent run failed",
+            error: message,
           },
           transient: false,
         });
-        writer.write({ type: "error", errorText: "Agent run failed" });
+        writer.write({ type: "error", errorText: formatAgentRunError(message) });
       } finally {
         session.close();
         if (textPartId) writer.write({ type: "text-end", id: textPartId });
@@ -271,7 +341,7 @@ chatRouter.post("/", async (req, res) => {
         writer.write({ type: "finish", finishReason: runFinished ? "stop" : "other" });
       }
     },
-    onError: () => "Agent run failed",
+    onError: (error) => formatAgentRunError(error),
   });
 
   pipeUIMessageStreamToResponse({ response: res, stream });

@@ -235,7 +235,7 @@ python3 .agents/skills/category-selection/scripts/generate_reports.py {data_json
 **输出文件结构**:
 ```
 category-reports/
-└── {Category}_{Site}_{YYYYMMDD}/
+└── {category_slug}_{Site}_{YYYYMMDD_HHMMSS}/
     ├── report.md                      # Markdown 分析报告
     ├── data.json                      # 完整解码数据 (中文键)
     ├── evidence.json                  # 证据链索引：数据源 / 脚本统计 / AI 判断
@@ -253,6 +253,8 @@ category-reports/
     │   └── scores.csv                 # 评分详情
     └── *_raw.txt                      # 原始 SSE 响应
 ```
+
+`category_slug` 由输入类目生成，路径只使用 ASCII 字母、数字、下划线、连字符和点；中文类目名只写入报告正文或结构化数据。
 
 **报告口径要求**:
 - `report.md` 必须包含 `## 证据与口径` 段落。
@@ -444,13 +446,13 @@ curl -s -X POST "https://mcp.sorftime.com?key={MCP_KEY}" \
 1. **查看执行日志**:
 ```bash
 # workflow.py v4.1 会自动保存执行日志
-cat category-reports/{Category}_{Site}_{YYYYMMDD}/execution.log
+cat category-reports/{category_slug}_{Site}_{YYYYMMDD_HHMMSS}/execution.log
 ```
 
 2. **查看原始响应**:
 ```bash
 # workflow.py 会自动保存原始 SSE 响应
-cat category-reports/{Category}_{Site}_{YYYYMMDD}/category_report_raw.txt
+cat category-reports/{category_slug}_{Site}_{YYYYMMDD_HHMMSS}/category_report_raw.txt
 ```
 
 3. **检查编码问题**:
@@ -493,7 +495,7 @@ curl -s -X POST "https://mcp.sorftime.com?key={YOUR_KEY}" \
 3. **id 递增**: 每个请求的 `id` 字段必须递增 (1, 2, 3...)
 4. **并发限制**: 建议最多 3-5 个并发请求
 5. **数据时效**: 数据可能有 1-7 天延迟
-6. **报告命名**: 使用 `{Category}_{Site}_{YYYYMMDD}` 格式
+6. **报告命名**: 使用 `{category_slug}_{Site}_{YYYYMMDD_HHMMSS}` 格式，目录名必须 ASCII-only
 
 ---
 

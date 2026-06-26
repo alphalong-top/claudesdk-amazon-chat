@@ -37,6 +37,24 @@ const files = [
     sizeBytes: 120,
     createdAt: artifact.createdAt,
   },
+  {
+    id: "file-raw-reviews",
+    artifactId: artifact.id,
+    path: "product-research-reports/helium_tank_for_balloons_US_20260625/raw/competitor_reviews.json",
+    role: "raw",
+    mediaType: "application/json",
+    sizeBytes: 240,
+    createdAt: artifact.createdAt,
+  },
+  {
+    id: "file-raw-top100",
+    artifactId: artifact.id,
+    path: "product-research-reports/helium_tank_for_balloons_US_20260625/raw/top100.json",
+    role: "raw",
+    mediaType: "application/json",
+    sizeBytes: 240,
+    createdAt: artifact.createdAt,
+  },
 ] as const;
 
 beforeEach(() => {
@@ -75,13 +93,51 @@ beforeEach(() => {
             quote: "overall_score: 4.98",
             createdAt: artifact.createdAt,
           },
+          {
+            id: "evidence-3",
+            artifactId: artifact.id,
+            claimId: "market-source-products",
+            claimText: "市场销量、价格、集中度等结论可追溯到原始产品样本",
+            claimKind: "source_data",
+            sourceFilePath: "raw/top100.json",
+            jsonPath: "$",
+            rowSelector: {},
+            quote: "",
+            createdAt: artifact.createdAt,
+          },
+          {
+            id: "evidence-4",
+            artifactId: artifact.id,
+            claimId: "voc-dimensions",
+            claimText: "VOC 总结来自差评维度归类",
+            claimKind: "agent_judgment",
+            sourceFilePath: "data.json",
+            jsonPath: "$.voc_analysis.dimensions",
+            rowSelector: {},
+            quote: "",
+            createdAt: artifact.createdAt,
+          },
+          {
+            id: "evidence-5",
+            artifactId: artifact.id,
+            claimId: "voc-raw-reviews",
+            claimText: "VOC 维度归类可追溯到原始竞品差评文本",
+            claimKind: "source_data",
+            sourceFilePath: "raw/competitor_reviews.json",
+            jsonPath: "$",
+            rowSelector: {},
+            quote: "",
+            createdAt: artifact.createdAt,
+          },
         ],
       });
     }
     if (url.startsWith("/api/artifacts/file/")) {
       const decoded = decodeURIComponent(url.replace("/api/artifacts/file/", ""));
-      if (decoded.endsWith("report.md")) return new Response("# 主报告\n\n## 结论\n\n暂缓观望。\n\n## 市场概况\n\nTop100 月销量为 12000。");
-      if (decoded.endsWith("data.json")) return Response.json({ market: { sales: 12000 }, decision: { overall_score: 4.98 } });
+      if (decoded.endsWith("report.md")) return new Response("# 主报告\n\n## 结论\n\n暂缓观望。\n\n## 市场概况\n\nTop100 月销量为 12000。\n\n## VOC 差评分析\n\n容量虚标问题明显。");
+      if (decoded.endsWith("data.json")) return Response.json({ market: { sales: 12000 }, decision: { overall_score: 4.98 }, voc_analysis: { dimensions: [{ dimension: "容量虚标" }] } });
+      if (decoded.endsWith("raw/competitor_reviews.json")) return Response.json({ B000000001: [{ "评星": 1, "标题": "Only filled a few balloons", "评论": "The tank did not fill the promised amount." }] });
+      if (decoded.endsWith("raw/top100.json")) return Response.json([{ ASIN: "B000000001", "月销量": 12000 }]);
     }
     return new Response("not found", { status: 404 });
   };
@@ -111,6 +167,18 @@ test("report workspace explains artifact packages and can return to chat", async
   assert.equal(closed, true);
 });
 
+test("report workspace puts the return action on the left side of the top bar", async () => {
+  const rendered = await renderReact(<ReportWorkspace onClose={() => undefined} />);
+  cleanup = rendered.cleanup;
+
+  await new Promise((resolve) => setTimeout(resolve, 20));
+
+  const topbar = rendered.container.querySelector(".report-workspace-topbar");
+  assert.ok(topbar);
+  assert.equal(topbar.firstElementChild?.textContent, "返回聊天");
+  assert.match(topbar.children[1]?.textContent || "", /报告工作台/);
+});
+
 test("evidence click previews source data without replacing the report body", async () => {
   const rendered = await renderReact(<ReportWorkspace onClose={() => undefined} />);
   cleanup = rendered.cleanup;
@@ -127,6 +195,27 @@ test("evidence click previews source data without replacing the report body", as
   assert.match(rendered.container.textContent || "", /当前证据来源/);
   assert.match(rendered.container.textContent || "", /\$\.market\.sales/);
   assert.match(rendered.container.textContent || "", /12000/);
+});
+
+test("VOC evidence opens the raw review source, not only the summarized data", async () => {
+  const rendered = await renderReact(<ReportWorkspace onClose={() => undefined} />);
+  cleanup = rendered.cleanup;
+
+  await new Promise((resolve) => setTimeout(resolve, 20));
+
+  const vocSection = rendered.container.querySelector('[data-section-key="voc差评分析"]');
+  assert.ok(vocSection);
+  assert.match(vocSection.textContent || "", /VOC 总结来自差评维度归类/);
+  assert.match(vocSection.textContent || "", /VOC 维度归类可追溯到原始竞品差评文本/);
+
+  const rawReviewButton = Array.from(vocSection.querySelectorAll("button"))
+    .find((button) => button.getAttribute("data-claim-id") === "voc-raw-reviews");
+  assert.ok(rawReviewButton);
+  await click(rawReviewButton);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+
+  assert.match(rendered.container.textContent || "", /competitor_reviews\.json/);
+  assert.match(rendered.container.textContent || "", /Only filled a few balloons/);
 });
 
 test("report reader and evidence source are in a resizable split pane", async () => {

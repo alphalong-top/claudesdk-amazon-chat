@@ -26,6 +26,29 @@ class CategoryEvidenceManifestTests(unittest.TestCase):
         self.assertTrue(any(claim["id"] == "category-total-score" for claim in manifest["claims"]))
         self.assertTrue(any(claim["sourceFilePath"] == "scores.json" for claim in manifest["claims"]))
 
+    def test_adds_source_claims_for_recommendations_and_risks(self):
+        data = {
+            "Top100产品": [
+                {"ASIN": "B000000001", "月销量": 100, "价格": 19.99, "评论数": 500, "品牌": "BrandA"}
+            ],
+            "类目统计报告": {
+                "top100产品月销额": 123456,
+                "top3_brands_sales_volume_share": "销量前三的品牌月销量占比:43.81%",
+                "amazonOwned_sales_volume_share": "亚马逊自营月销量占比:13.38%",
+                "low_reviews_sales_volume_share": "评价数量300以下产品月销量占比：1.85%",
+            },
+        }
+        scores = {"市场规模": 17, "增长潜力": 18, "竞争烈度": 14, "进入壁垒": 12, "利润空间": 4}
+
+        manifest = build_evidence_manifest(data, scores, 65)
+        claims = {claim["id"]: claim for claim in manifest["claims"]}
+
+        self.assertEqual(claims["category-recommendation-source-products"]["kind"], "source_data")
+        self.assertEqual(claims["category-recommendation-source-products"]["sourceFilePath"], "top_products.json")
+        self.assertEqual(claims["category-risk-source-stats"]["sourceFilePath"], "data.json")
+        self.assertEqual(claims["category-competition-concentration"]["jsonPath"], "$.类目统计报告.top3_brands_sales_volume_share")
+        self.assertEqual(claims["category-low-review-share"]["kind"], "source_data")
+
     def test_write_creates_evidence_json(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             wrote = write_evidence_manifest(Path(temp_dir), {"Top100产品": [{}]}, {"市场规模": 10}, 50)

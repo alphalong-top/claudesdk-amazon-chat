@@ -123,17 +123,17 @@ export function ReportWorkspace({
   return (
     <div className="report-workspace-page">
       <header className="report-workspace-topbar">
+        {onClose ? (
+          <button type="button" className="primary-button report-back-button" onClick={onClose}>返回聊天</button>
+        ) : (
+          <a className="primary-button report-back-button" href="/">返回聊天</a>
+        )}
         <div>
           <p>Report Workbench</p>
           <h2>报告工作台</h2>
         </div>
         <div className="report-workspace-context">
           {activeArtifact ? <span>{artifactTitle(activeArtifact)}</span> : <span>暂无产物</span>}
-          {onClose ? (
-            <button type="button" className="primary-button" onClick={onClose}>返回聊天</button>
-          ) : (
-            <a className="primary-button" href="/">返回聊天</a>
-          )}
         </div>
       </header>
       <aside className="artifact-list-panel">
@@ -172,7 +172,6 @@ export function ReportWorkspace({
                     </div>
                   </div>
                   <div className="artifact-header-actions">
-                    {onClose ? <button type="button" className="secondary-button" onClick={onClose}>返回聊天</button> : null}
                     <a className="secondary-button" href={fileUrl(activeFile.path)} target="_blank" rel="noreferrer">原始文件</a>
                   </div>
                 </header>

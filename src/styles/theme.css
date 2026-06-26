@@ -760,9 +760,9 @@ a.secondary-button {
 
 .report-workspace-topbar {
   grid-column: 1 / -1;
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(170px, 1fr) minmax(0, 1.4fr);
   align-items: center;
-  justify-content: space-between;
   gap: 16px;
   min-height: 68px;
   border-bottom: 1px solid var(--border);
@@ -805,7 +805,13 @@ a.secondary-button {
   font-weight: 800;
 }
 
-.report-workspace-context a.primary-button {
+.report-back-button {
+  width: fit-content;
+  white-space: nowrap;
+}
+
+.report-workspace-context a.primary-button,
+.report-back-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1767,8 +1773,8 @@ a.secondary-button {
   }
 
   .report-workspace-topbar {
+    grid-template-columns: 1fr;
     align-items: flex-start;
-    flex-direction: column;
   }
 
   .report-workspace-context {

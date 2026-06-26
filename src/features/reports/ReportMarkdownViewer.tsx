@@ -20,24 +20,27 @@ type MarkdownBlock =
     };
 
 const PRODUCT_RESEARCH_EVIDENCE_RULES: Array<[RegExp, string[]]> = [
-  [/结论/, ["decision-overall-score", "decision-score-dimensions", "voc-dimensions", "entry-barriers"]],
-  [/市场概况/, ["market-top100-sales", "market-average-price"]],
-  [/价格与规格分布/, ["cross-price-type-matrix"]],
-  [/价格规格交叉分析/, ["cross-price-type-matrix"]],
-  [/voc差评分析/, ["voc-dimensions"]],
-  [/进入壁垒/, ["entry-barriers"]],
-  [/五维评分/, ["decision-overall-score", "decision-score-dimensions", "voc-dimensions", "entry-barriers"]],
-  [/产品矩阵建议/, ["decision-overall-score", "decision-score-dimensions", "entry-barriers"]],
-  [/最终建议/, ["decision-overall-score", "decision-score-dimensions", "entry-barriers"]],
+  [/结论/, ["decision-overall-score", "decision-score-dimensions", "decision-source-products", "decision-source-voc", "decision-source-keywords", "voc-dimensions", "voc-raw-reviews", "entry-barriers", "barriers-source-products", "barriers-source-reviews", "product-matrix-source-products"]],
+  [/数据口径说明/, ["scope-data-quality-notes", "scope-source-category-top100", "scope-source-filtered-products", "scope-source-category-mapping"]],
+  [/关键词需求/, ["keyword-demand-summary", "keyword-source-raw", "market-source-keywords"]],
+  [/市场概况/, ["market-top100-sales", "market-average-price", "market-source-products", "market-source-keywords", "scope-source-filtered-products"]],
+  [/价格与规格分布/, ["price-range-distribution", "price-source-products", "product-type-distribution", "product-type-source-products", "cross-price-type-matrix", "cross-source-products"]],
+  [/价格规格交叉分析/, ["cross-price-type-matrix", "cross-source-products", "price-source-products", "product-type-source-products"]],
+  [/代表竞品/, ["competitor-table-summary", "competitor-source-products", "competitor-source-details", "market-source-products"]],
+  [/voc差评分析/, ["voc-dimensions", "voc-raw-reviews"]],
+  [/进入壁垒/, ["entry-barriers", "barriers-source-products", "barriers-source-reviews", "voc-raw-reviews"]],
+  [/五维评分/, ["decision-overall-score", "decision-score-dimensions", "decision-source-products", "decision-source-voc", "decision-source-keywords", "voc-dimensions", "voc-raw-reviews", "entry-barriers", "barriers-source-products", "barriers-source-reviews"]],
+  [/产品矩阵建议/, ["product-matrix-recommendations", "product-matrix-source-products", "product-matrix-source-reviews", "decision-source-products", "decision-source-voc", "barriers-source-products", "barriers-source-reviews"]],
+  [/最终建议/, ["decision-overall-score", "decision-score-dimensions", "decision-source-products", "decision-source-voc", "decision-source-keywords", "entry-barriers", "barriers-source-products", "barriers-source-reviews", "product-matrix-source-products", "product-matrix-source-reviews"]],
 ];
 
 const CATEGORY_SELECTION_EVIDENCE_RULES: Array<[RegExp, string[]]> = [
-  [/执行摘要/, ["category-total-score", "category-score-dimensions", "category-entry-barrier", "category-top100-products", "category-monthly-revenue"]],
-  [/市场概况/, ["category-top100-products", "category-monthly-revenue"]],
-  [/品牌分析/, ["category-top100-products", "category-monthly-revenue"]],
-  [/top10热销产品/, ["category-top100-products", "category-monthly-revenue"]],
-  [/选品建议/, ["category-total-score", "category-score-dimensions", "category-entry-barrier"]],
-  [/风险提示/, ["category-entry-barrier"]],
+  [/执行摘要/, ["category-total-score", "category-score-dimensions", "category-entry-barrier", "category-top100-products", "category-monthly-revenue", "category-competition-concentration", "category-low-review-share"]],
+  [/市场概况/, ["category-top100-products", "category-monthly-revenue", "category-competition-concentration", "category-amazon-owned-share", "category-low-review-share"]],
+  [/品牌分析/, ["category-top100-products", "category-monthly-revenue", "category-competition-concentration", "category-recommendation-source-products"]],
+  [/top10热销产品/, ["category-top100-products", "category-monthly-revenue", "category-recommendation-source-products"]],
+  [/选品建议/, ["category-total-score", "category-score-dimensions", "category-entry-barrier", "category-recommendation-source-products", "category-risk-source-stats", "category-low-review-share", "category-amazon-owned-share"]],
+  [/风险提示/, ["category-entry-barrier", "category-risk-source-stats", "category-competition-concentration", "category-low-review-share", "category-amazon-owned-share"]],
 ];
 
 function parseHeading(line: string): { level: number; title: string } | null {
@@ -139,15 +142,27 @@ function evidenceRulesForReportKind(reportKind: string | null): Array<[RegExp, s
 
 function fallbackClaimIdsForTitle(title: string): string[] {
   if (title.includes("评分")) {
-    return ["decision-overall-score", "decision-score-dimensions", "category-total-score", "category-score-dimensions", "category-entry-barrier"];
+    return ["decision-overall-score", "decision-score-dimensions", "decision-source-products", "decision-source-voc", "decision-source-keywords", "category-total-score", "category-score-dimensions", "category-entry-barrier"];
+  }
+  if (title.includes("口径")) {
+    return ["scope-data-quality-notes", "scope-source-category-top100", "scope-source-filtered-products", "scope-source-category-mapping"];
+  }
+  if (title.includes("关键词")) {
+    return ["keyword-demand-summary", "keyword-source-raw", "market-source-keywords", "decision-source-keywords"];
   }
   if (title.includes("市场")) {
-    return ["market-top100-sales", "market-average-price", "category-top100-products", "category-monthly-revenue"];
+    return ["market-top100-sales", "market-average-price", "market-source-products", "market-source-keywords", "scope-source-filtered-products", "category-top100-products", "category-monthly-revenue", "category-competition-concentration", "category-amazon-owned-share", "category-low-review-share"];
   }
-  if (title.includes("voc")) return ["voc-dimensions"];
-  if (title.includes("壁垒")) return ["entry-barriers", "category-entry-barrier"];
+  if (title.includes("竞品")) {
+    return ["competitor-table-summary", "competitor-source-products", "competitor-source-details", "market-source-products"];
+  }
+  if (title.includes("voc")) return ["voc-dimensions", "voc-raw-reviews"];
+  if (title.includes("壁垒")) return ["entry-barriers", "barriers-source-products", "barriers-source-reviews", "category-entry-barrier"];
   if (title.includes("结论") || title.includes("建议") || title.includes("决策")) {
-    return ["decision-overall-score", "decision-score-dimensions", "entry-barriers", "voc-dimensions", "category-total-score", "category-score-dimensions", "category-entry-barrier"];
+    return ["decision-overall-score", "decision-score-dimensions", "decision-source-products", "decision-source-voc", "decision-source-keywords", "entry-barriers", "barriers-source-products", "barriers-source-reviews", "voc-dimensions", "voc-raw-reviews", "product-matrix-recommendations", "product-matrix-source-products", "product-matrix-source-reviews", "category-total-score", "category-score-dimensions", "category-entry-barrier", "category-recommendation-source-products", "category-risk-source-stats", "category-low-review-share", "category-amazon-owned-share"];
+  }
+  if (title.includes("风险")) {
+    return ["category-entry-barrier", "category-risk-source-stats", "category-competition-concentration", "category-low-review-share", "category-amazon-owned-share"];
   }
   return [];
 }
@@ -218,44 +233,106 @@ function contentEvidenceFor({
   }
 
   if (reportKind === "product-research") {
+    if (includesAny(text, ["数据口径", "原始Top100", "搜索意图", "污染", "有效样本", "筛出", "类目映射", "Balloons大类"])) {
+      pushClaimId(claimIds, "scope-data-quality-notes", evidenceByClaimId);
+      pushClaimId(claimIds, "scope-source-category-top100", evidenceByClaimId);
+      pushClaimId(claimIds, "scope-source-filtered-products", evidenceByClaimId);
+      pushClaimId(claimIds, "scope-source-category-mapping", evidenceByClaimId);
+    }
     if (includesAny(text, ["暂缓观望", "4.98", "决策", "最终建议", "不建议新手", "小批量测试"])) {
       pushClaimId(claimIds, "decision-overall-score", evidenceByClaimId);
+      pushClaimId(claimIds, "decision-source-products", evidenceByClaimId);
+      pushClaimId(claimIds, "decision-source-voc", evidenceByClaimId);
+      pushClaimId(claimIds, "decision-source-keywords", evidenceByClaimId);
     }
     if (includesAny(text, ["五维评分", "评分", "权重", "市场需求", "竞争格局", "风险可控性"])) {
       pushClaimId(claimIds, "decision-score-dimensions", evidenceByClaimId);
+      pushClaimId(claimIds, "decision-source-products", evidenceByClaimId);
+      pushClaimId(claimIds, "decision-source-voc", evidenceByClaimId);
+      pushClaimId(claimIds, "decision-source-keywords", evidenceByClaimId);
     }
     if (includesAny(text, ["11505", "11.5", "月销量", "有效氦气罐样本", "样本月销量", "Top100"])) {
       pushClaimId(claimIds, "market-top100-sales", evidenceByClaimId);
+      pushClaimId(claimIds, "market-source-products", evidenceByClaimId);
+      pushClaimId(claimIds, "scope-source-filtered-products", evidenceByClaimId);
     }
     if (includesAny(text, ["64.88", "均价", "平均价格", "中位价格", "加权均价"])) {
       pushClaimId(claimIds, "market-average-price", evidenceByClaimId);
+      pushClaimId(claimIds, "market-source-products", evidenceByClaimId);
+    }
+    if (includesAny(text, ["关键词", "月搜", "搜索量", "CPC", "竞品数量", "否词", "balloonpump", "waterballoons", "garland"])) {
+      pushClaimId(claimIds, "keyword-demand-summary", evidenceByClaimId);
+      pushClaimId(claimIds, "keyword-source-raw", evidenceByClaimId);
+      pushClaimId(claimIds, "market-source-keywords", evidenceByClaimId);
+      pushClaimId(claimIds, "decision-source-keywords", evidenceByClaimId);
+    }
+    if (includesAny(text, ["代表竞品", "ASIN", "品牌", "评论", "星级", "市场份额", "B0", "B000000001"])) {
+      pushClaimId(claimIds, "competitor-table-summary", evidenceByClaimId);
+      pushClaimId(claimIds, "competitor-source-products", evidenceByClaimId);
+      pushClaimId(claimIds, "competitor-source-details", evidenceByClaimId);
     }
     if (includesAny(text, ["价格带", "规格类型", "交叉分析", "$30-45", "$45-65", "$85-110", "小罐", "中罐", "大罐"])) {
+      pushClaimId(claimIds, "price-range-distribution", evidenceByClaimId);
+      pushClaimId(claimIds, "price-source-products", evidenceByClaimId);
+      pushClaimId(claimIds, "product-type-distribution", evidenceByClaimId);
+      pushClaimId(claimIds, "product-type-source-products", evidenceByClaimId);
       pushClaimId(claimIds, "cross-price-type-matrix", evidenceByClaimId);
+      pushClaimId(claimIds, "cross-source-products", evidenceByClaimId);
     }
     if (includesAny(text, ["VOC", "差评", "痛点维度", "容量虚标", "浮空时间", "阀门", "喷嘴", "售后", "退货风险"])) {
       pushClaimId(claimIds, "voc-dimensions", evidenceByClaimId);
+      pushClaimId(claimIds, "voc-raw-reviews", evidenceByClaimId);
     }
     if (includesAny(text, ["壁垒", "FBM", "压缩气体", "合规", "危险品", "物流", "退货损耗", "关键词流量污染"])) {
       pushClaimId(claimIds, "entry-barriers", evidenceByClaimId);
+      pushClaimId(claimIds, "barriers-source-products", evidenceByClaimId);
+      pushClaimId(claimIds, "barriers-source-reviews", evidenceByClaimId);
+    }
+    if (includesAny(text, ["产品矩阵", "Tier1", "Tier2", "Tier3", "13L", "22L", "保守承诺", "配件", "保护液", "目标定价"])) {
+      pushClaimId(claimIds, "product-matrix-recommendations", evidenceByClaimId);
+      pushClaimId(claimIds, "product-matrix-source-products", evidenceByClaimId);
+      pushClaimId(claimIds, "product-matrix-source-reviews", evidenceByClaimId);
+      pushClaimId(claimIds, "decision-source-products", evidenceByClaimId);
+      pushClaimId(claimIds, "decision-source-voc", evidenceByClaimId);
     }
   }
 
   if (reportKind === "category-selection") {
     if (includesAny(text, ["62/100", "总分", "评级", "谨慎进入", "执行摘要", "选品建议"])) {
       pushClaimId(claimIds, "category-total-score", evidenceByClaimId);
+      pushClaimId(claimIds, "category-recommendation-source-products", evidenceByClaimId);
+      pushClaimId(claimIds, "category-risk-source-stats", evidenceByClaimId);
     }
     if (includesAny(text, ["评估维度", "市场规模", "增长潜力", "竞争烈度", "利润空间", "得分"])) {
       pushClaimId(claimIds, "category-score-dimensions", evidenceByClaimId);
+      pushClaimId(claimIds, "category-top100-products", evidenceByClaimId);
+      pushClaimId(claimIds, "category-monthly-revenue", evidenceByClaimId);
     }
     if (includesAny(text, ["进入壁垒", "风险提示", "评论门槛"])) {
       pushClaimId(claimIds, "category-entry-barrier", evidenceByClaimId);
+      pushClaimId(claimIds, "category-risk-source-stats", evidenceByClaimId);
+      pushClaimId(claimIds, "category-competition-concentration", evidenceByClaimId);
+      pushClaimId(claimIds, "category-low-review-share", evidenceByClaimId);
+      pushClaimId(claimIds, "category-amazon-owned-share", evidenceByClaimId);
     }
     if (includesAny(text, ["Top100", "Top10", "分析产品数量", "产品数量", "热销产品", "品牌分析"])) {
       pushClaimId(claimIds, "category-top100-products", evidenceByClaimId);
+      pushClaimId(claimIds, "category-recommendation-source-products", evidenceByClaimId);
     }
     if (includesAny(text, ["月销额", "7936758", "7,936,758", "市场规模"])) {
       pushClaimId(claimIds, "category-monthly-revenue", evidenceByClaimId);
+    }
+    if (includesAny(text, ["CR3", "前三品牌", "头部品牌", "集中度", "43.81"])) {
+      pushClaimId(claimIds, "category-competition-concentration", evidenceByClaimId);
+      pushClaimId(claimIds, "category-risk-source-stats", evidenceByClaimId);
+    }
+    if (includesAny(text, ["低评论", "新品机会", "评论数<100", "0.0", "300以下"])) {
+      pushClaimId(claimIds, "category-low-review-share", evidenceByClaimId);
+      pushClaimId(claimIds, "category-risk-source-stats", evidenceByClaimId);
+    }
+    if (includesAny(text, ["Amazon自营", "自营占比", "第三方卖家"])) {
+      pushClaimId(claimIds, "category-amazon-owned-share", evidenceByClaimId);
+      pushClaimId(claimIds, "category-risk-source-stats", evidenceByClaimId);
     }
   }
 

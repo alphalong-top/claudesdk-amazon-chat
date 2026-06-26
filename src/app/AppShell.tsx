@@ -321,6 +321,14 @@ export function AppShell() {
     }
   }
 
+  async function openConversationReports(id: string) {
+    const selected = selectCurrentReport([], reports, { conversationId: id });
+    if (activeConversationIdRef.current !== id) {
+      await loadConversation(id);
+    }
+    openReports(selected.artifacts[0]?.mainPath || selected.artifact?.mainPath || null);
+  }
+
   async function send(text: string) {
     setChatError(null);
     await chat.sendMessage({ text });
@@ -341,6 +349,7 @@ export function AppShell() {
         onRename={renameCurrentConversation}
         onArchive={archiveCurrentConversation}
         onOpenReports={() => openReports(currentConversationReports[0]?.mainPath || null)}
+        onOpenConversationReports={openConversationReports}
         currentReportCount={currentConversationReports.length}
         pendingActionId={pendingConversationActionId}
       />

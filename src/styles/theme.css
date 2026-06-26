@@ -105,22 +105,6 @@ button {
   font-weight: 700;
 }
 
-.sidebar-link {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 36px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: #fff;
-  padding: 0 12px;
-  color: var(--ink);
-  text-decoration: none;
-  font-size: 13px;
-  font-weight: 800;
-  text-align: left;
-}
-
 .sidebar-report-button {
   display: grid;
   grid-template-columns: 34px minmax(0, 1fr);

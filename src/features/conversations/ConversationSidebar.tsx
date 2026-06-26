@@ -15,6 +15,7 @@ export function ConversationSidebar({
   onRename,
   onArchive,
   onOpenReports,
+  onOpenConversationReports,
   currentReportCount,
   pendingActionId,
 }: {
@@ -26,6 +27,7 @@ export function ConversationSidebar({
   onRename: (id: string) => void;
   onArchive: (id: string) => void;
   onOpenReports: () => void;
+  onOpenConversationReports: (id: string) => void;
   currentReportCount?: number;
   pendingActionId?: string | null;
 }) {
@@ -46,10 +48,6 @@ export function ConversationSidebar({
           <small>{currentReportCount ? `${currentReportCount} 份当前会话产物` : "报告、看板、源数据"}</small>
         </span>
       </button>
-      <button type="button" className="sidebar-link" onClick={onOpenReports}>
-        <FileText aria-hidden="true" size={15} strokeWidth={2.2} />
-        <span>报告工作台</span>
-      </button>
       <div className="section-heading sidebar-heading">
         <span>会话</span>
       </div>
@@ -64,6 +62,16 @@ export function ConversationSidebar({
                 <small>{timeLabel(item.updatedAt)}</small>
               </button>
               <div className="conversation-actions">
+                <button
+                  type="button"
+                  className="icon-action"
+                  aria-label="报告"
+                  data-tooltip="报告"
+                  onClick={() => onOpenConversationReports(item.id)}
+                  disabled={pendingActionId === item.id}
+                >
+                  <FileText aria-hidden="true" size={15} strokeWidth={2.2} />
+                </button>
                 <button
                   type="button"
                   className="icon-action"

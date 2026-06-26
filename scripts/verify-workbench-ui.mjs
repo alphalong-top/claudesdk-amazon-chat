@@ -66,7 +66,7 @@ async function main() {
     throw new Error(`workflow command should render in full, got ${categoryCommand}`);
   }
 
-  await page.getByRole("button", { name: "报告工作台", exact: true }).click();
+  await page.locator(".sidebar-report-button").click();
   await page.getByRole("heading", { name: "报告工作台" }).waitFor();
   await page.getByText("调研产物包").waitFor();
   await page.getByText("按功能分组，组内按运行时间从新到旧排列。").waitFor();

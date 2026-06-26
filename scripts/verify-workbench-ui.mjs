@@ -46,6 +46,8 @@ async function main() {
 
   await page.goto(baseUrl, { waitUntil: "networkidle" });
   await page.getByRole("heading", { name: "亚马逊卖家调研" }).waitFor();
+  await page.getByRole("button", { name: "新建调研" }).click();
+  await page.locator(".template-grid").waitFor();
   await assertSettingsButtonDoesNotOverlapStatus(page);
   await page.screenshot({ path: new URL("home.png", screenshotDir).pathname, fullPage: true });
 

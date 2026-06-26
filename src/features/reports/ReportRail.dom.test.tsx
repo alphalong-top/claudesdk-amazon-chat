@@ -61,6 +61,7 @@ test("report rail opens the report matched to the loaded conversation", async ()
       runStatus={null}
       onOpen={(path) => opened.push(path)}
       onRefresh={() => undefined}
+      refreshStatus="idle"
     />,
   );
   cleanup = rendered.cleanup;
@@ -90,6 +91,7 @@ test("report rail does not present the newest unrelated artifact as the current 
       runStatus={runStatus({ status: "running" })}
       onOpen={(path) => opened.push(path)}
       onRefresh={() => undefined}
+      refreshStatus="idle"
     />,
   );
   cleanup = rendered.cleanup;
@@ -113,10 +115,28 @@ test("report rail labels the recent report list as not necessarily from the curr
       runStatus={runStatus({ status: "completed" })}
       onOpen={() => undefined}
       onRefresh={() => undefined}
+      refreshStatus="idle"
     />,
   );
   cleanup = rendered.cleanup;
 
   assert.match(rendered.container.textContent || "", /本次会话报告尚未匹配/);
   assert.match(rendered.container.textContent || "", /最近报告（非本次兜底）/);
+});
+
+test("report rail shows artifact refresh state after a run completes", async () => {
+  const rendered = await renderReact(
+    <ReportRail
+      files={[]}
+      current={{ artifact: null, matched: false, reason: "empty" }}
+      runStatus={runStatus({ status: "completed" })}
+      onOpen={() => undefined}
+      onRefresh={() => undefined}
+      refreshStatus="refreshing"
+    />,
+  );
+  cleanup = rendered.cleanup;
+
+  assert.match(rendered.container.textContent || "", /同步中/);
+  assert.equal(rendered.container.querySelector(".report-refresh-indicator.is-refreshing") !== null, true);
 });

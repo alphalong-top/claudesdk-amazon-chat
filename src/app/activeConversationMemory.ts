@@ -46,5 +46,5 @@ export function chooseConversationToRestore(
 ): string | null {
   if (currentId && conversations.some((item) => item.id === currentId)) return currentId;
   if (rememberedId && conversations.some((item) => item.id === rememberedId)) return rememberedId;
-  return conversations[0]?.id || null;
+  return null;
 }

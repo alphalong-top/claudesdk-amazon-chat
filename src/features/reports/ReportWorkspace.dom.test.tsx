@@ -233,6 +233,8 @@ test("report workspace lists artifact packages by workflow kind and run date", a
 
   const groups = Array.from(rendered.container.querySelectorAll(".artifact-kind-group"));
   assert.equal(groups.length, 2);
+  assert.equal(groups[0].classList.contains("artifact-kind-group--product-research"), true);
+  assert.equal(groups[1].classList.contains("artifact-kind-group--category-selection"), true);
   assert.match(groups[0].textContent || "", /产品深度调研/);
   assert.match(groups[1].textContent || "", /品类选品/);
 

@@ -37,11 +37,11 @@ test("active conversation memory reads, writes, and clears safely", () => {
   assert.equal(readActiveConversationId(storage), null);
 });
 
-test("chooseConversationToRestore prefers current, then remembered, then newest", () => {
+test("chooseConversationToRestore prefers current, then remembered, otherwise keeps a blank draft", () => {
   const conversations = [conversation("newest", 3), conversation("remembered", 2), conversation("oldest", 1)];
 
   assert.equal(chooseConversationToRestore(conversations, "remembered", "newest"), "newest");
   assert.equal(chooseConversationToRestore(conversations, "remembered", null), "remembered");
-  assert.equal(chooseConversationToRestore(conversations, "missing", null), "newest");
+  assert.equal(chooseConversationToRestore(conversations, "missing", null), null);
   assert.equal(chooseConversationToRestore([], "remembered", null), null);
 });

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DefaultChatTransport } from "ai";
 import { useChat } from "@ai-sdk/react";
 import { Settings } from "lucide-react";
@@ -10,7 +10,7 @@ import { selectCurrentReport } from "../features/reports/currentReport";
 import { ReportRail } from "../features/reports/ReportRail";
 import { ReportWorkspace } from "../features/reports/ReportWorkspace";
 import { SettingsPage } from "../features/settings/SettingsPage";
-import { archiveConversation, createConversation, deleteConversation, getConversation, listConversations, renameConversation, type ConversationListItem } from "../api/conversations";
+import { archiveConversation, deleteConversation, getConversation, listConversations, renameConversation, type ConversationListItem } from "../api/conversations";
 import { listArtifacts, type ArtifactSummary } from "../api/reports";
 import type { RunStatusData, ToolEventData, WorkbenchMessage } from "../types/workbench";
 import { chooseConversationToRestore, clearActiveConversationId, readActiveConversationId, writeActiveConversationId } from "./activeConversationMemory";
@@ -28,7 +28,9 @@ export function AppShell() {
   const initialLocationState = useMemo(() => parseWorkbenchLocation(window.location.search), []);
   const [conversations, setConversations] = useState<ConversationListItem[]>([]);
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
+  const activeConversationIdRef = useRef<string | null>(null);
   const [reports, setReports] = useState<ArtifactSummary[]>([]);
+  const [reportRefreshStatus, setReportRefreshStatus] = useState<"idle" | "refreshing" | "updated" | "failed">("idle");
   const [toolEvents, setToolEvents] = useState<ToolEventData[]>([]);
   const [runStatus, setRunStatus] = useState<RunStatusData | null>(null);
   const [pendingConversationActionId, setPendingConversationActionId] = useState<string | null>(null);
@@ -37,6 +39,39 @@ export function AppShell() {
   const [settingsOpen, setSettingsOpen] = useState(initialLocationState.settingsOpen);
   const [reportWorkspaceOpen, setReportWorkspaceOpen] = useState(initialLocationState.reportWorkspaceOpen);
   const [initialReportPath, setInitialReportPath] = useState<string | null>(initialLocationState.initialReportPath);
+
+  const activateConversation = useCallback((id: string | null, options: { remember?: boolean } = {}) => {
+    activeConversationIdRef.current = id;
+    setActiveConversationId(id);
+    if (options.remember === false) return;
+    if (id) {
+      writeActiveConversationId(id);
+    } else {
+      clearActiveConversationId();
+    }
+  }, []);
+
+  const refreshConversations = useCallback(async () => {
+    const items = await listConversations();
+    setConversations(items);
+    return items;
+  }, []);
+
+  const refreshReports = useCallback(async (options: { showStatus?: boolean } = {}) => {
+    if (options.showStatus) setReportRefreshStatus("refreshing");
+    try {
+      const items = await listArtifacts();
+      setReports(items);
+      if (options.showStatus) {
+        setReportRefreshStatus("updated");
+        window.setTimeout(() => setReportRefreshStatus("idle"), 2200);
+      }
+      return items;
+    } catch (error) {
+      if (options.showStatus) setReportRefreshStatus("failed");
+      throw error;
+    }
+  }, []);
 
   const transport = useMemo(
     () =>
@@ -55,17 +90,19 @@ export function AppShell() {
             }
             throw new Error(message);
           }
+          const conversationId = response.headers.get("x-conversation-id");
+          if (conversationId) activateConversation(conversationId);
           return response;
         },
         prepareSendMessagesRequest: ({ messages, body }) => ({
           body: {
             ...body,
             messages,
-            conversationId: activeConversationId,
+            conversationId: activeConversationIdRef.current,
           },
         }),
       }),
-    [activeConversationId],
+    [activateConversation],
   );
 
   const chat = useChat<WorkbenchMessage>({
@@ -83,20 +120,20 @@ export function AppShell() {
           console.error("[Workbench][RunFailed]", part.data);
         }
         if (part.data.status === "completed") {
-          listArtifacts().then(setReports).catch(() => undefined);
+          refreshReports({ showStatus: true }).catch(() => undefined);
         }
       }
     },
     onFinish: async () => {
       const items = await listConversations();
       setConversations(items);
-      if (activeConversationId) {
-        writeActiveConversationId(activeConversationId);
+      const currentConversationId = activeConversationIdRef.current;
+      if (currentConversationId) {
+        writeActiveConversationId(currentConversationId);
       } else if (items[0]) {
-        setActiveConversationId(items[0].id);
-        writeActiveConversationId(items[0].id);
+        activateConversation(items[0].id);
       }
-      setReports(await listArtifacts());
+      await refreshReports();
     },
     onError: (error) => {
       console.error("[Workbench][ChatError]", error);
@@ -113,8 +150,7 @@ export function AppShell() {
     setConversationError(null);
     try {
       const detail = await getConversation(id);
-      setActiveConversationId(id);
-      if (options.remember !== false) writeActiveConversationId(id);
+      activateConversation(id, { remember: options.remember !== false });
       setToolEvents([]);
       setRunStatus(null);
       chat.setMessages(persistedMessagesToUi(detail.messages));
@@ -124,15 +160,6 @@ export function AppShell() {
       setPendingConversationActionId(null);
     }
   }
-
-  const refreshConversations = useCallback(async () => {
-    const items = await listConversations();
-    setConversations(items);
-  }, []);
-
-  const refreshReports = useCallback(async () => {
-    setReports(await listArtifacts());
-  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -146,7 +173,7 @@ export function AppShell() {
       try {
         const detail = await getConversation(restoreId);
         if (cancelled) return;
-        setActiveConversationId(restoreId);
+        activateConversation(restoreId, { remember: false });
         setToolEvents([]);
         setRunStatus(null);
         chat.setMessages(persistedMessagesToUi(detail.messages));
@@ -200,13 +227,12 @@ export function AppShell() {
   }
 
   async function startConversation() {
-    const created = await createConversation("新调研");
-    setActiveConversationId(created.id);
-    writeActiveConversationId(created.id);
+    activateConversation(null);
+    setConversationError(null);
+    setChatError(null);
     setToolEvents([]);
     setRunStatus(null);
     chat.setMessages([]);
-    await refreshConversations();
   }
 
   async function removeConversation(id: string) {
@@ -218,8 +244,7 @@ export function AppShell() {
     try {
       await deleteConversation(id, deleteArtifacts);
       if (activeConversationId === id) {
-        setActiveConversationId(null);
-        clearActiveConversationId();
+        activateConversation(null);
         chat.setMessages([]);
         setToolEvents([]);
         setRunStatus(null);
@@ -254,8 +279,7 @@ export function AppShell() {
     try {
       await archiveConversation(id);
       if (activeConversationId === id) {
-        setActiveConversationId(null);
-        clearActiveConversationId();
+        activateConversation(null);
         chat.setMessages([]);
       }
       await refreshConversations();
@@ -296,7 +320,14 @@ export function AppShell() {
         <ChatWorkspace messages={chat.messages} status={chat.status} error={chatError} runStatus={runStatus} onSend={send} onStop={chat.stop} />
         <div className="right-rail">
           <ToolTimeline runStatus={runStatus} events={toolEvents} />
-          <ReportRail files={reports} current={currentReport} runStatus={runStatus} onOpen={openReport} onRefresh={refreshReports} />
+          <ReportRail
+            files={reports}
+            current={currentReport}
+            runStatus={runStatus}
+            refreshStatus={reportRefreshStatus}
+            onOpen={openReport}
+            onRefresh={() => refreshReports({ showStatus: true }).catch(() => undefined)}
+          />
         </div>
       </div>
       {reportWorkspaceOpen ? (

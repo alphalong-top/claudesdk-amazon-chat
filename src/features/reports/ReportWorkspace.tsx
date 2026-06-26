@@ -47,6 +47,10 @@ function syncReportPathToUrl(path: string) {
   window.history.replaceState({}, "", `/?${params.toString()}`);
 }
 
+function artifactKindClassName(key: string): string {
+  return key.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "general";
+}
+
 function dashboardDocumentHeight(document: Document): number {
   return Math.max(
     document.documentElement?.scrollHeight || 0,
@@ -485,7 +489,11 @@ export function ReportWorkspace({
           {artifactGroups.length === 0 ? (
             <p className="empty-note">没有匹配的报告。</p>
           ) : artifactGroups.map((group) => (
-            <section key={group.key} className="artifact-kind-group" aria-label={group.label}>
+            <section
+              key={group.key}
+              className={`artifact-kind-group artifact-kind-group--${artifactKindClassName(group.key)}`}
+              aria-label={group.label}
+            >
               <div className="artifact-kind-group-heading">
                 <span>{group.label}</span>
                 <small>{group.items.length} 份</small>

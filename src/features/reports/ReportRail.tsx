@@ -7,12 +7,14 @@ export function ReportRail({
   files,
   current,
   runStatus,
+  refreshStatus = "idle",
   onOpen,
   onRefresh,
 }: {
   files: ArtifactSummary[];
   current?: CurrentReportSelection;
   runStatus?: RunStatusData | null;
+  refreshStatus?: "idle" | "refreshing" | "updated" | "failed";
   onOpen: (path: string) => void;
   onRefresh: () => void;
 }) {
@@ -24,7 +26,14 @@ export function ReportRail({
     <section className="report-rail">
       <div className="section-heading">
         <span>报告与产物</span>
-        <button type="button" onClick={onRefresh}>刷新</button>
+        <div className="section-actions report-rail-actions">
+          {refreshStatus !== "idle" ? (
+            <span className={`report-refresh-indicator is-${refreshStatus}`}>
+              {refreshStatusLabel(refreshStatus)}
+            </span>
+          ) : null}
+          <button type="button" onClick={onRefresh}>刷新</button>
+        </div>
       </div>
       {directArtifact ? (
         <button type="button" className="current-report-card" onClick={() => onOpen(directArtifact.mainPath)}>
@@ -64,6 +73,13 @@ export function ReportRail({
       </div>
     </section>
   );
+}
+
+function refreshStatusLabel(status: "idle" | "refreshing" | "updated" | "failed"): string {
+  if (status === "refreshing") return "同步中";
+  if (status === "updated") return "已更新";
+  if (status === "failed") return "同步失败";
+  return "";
 }
 
 function currentReportStatus(

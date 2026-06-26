@@ -29,6 +29,15 @@ const files = [
     createdAt: artifact.createdAt,
   },
   {
+    id: "file-dashboard",
+    artifactId: artifact.id,
+    path: "product-research-reports/helium_tank_for_balloons_US_20260625/dashboard.html",
+    role: "dashboard",
+    mediaType: "text/html",
+    sizeBytes: 200,
+    createdAt: artifact.createdAt,
+  },
+  {
     id: "file-data",
     artifactId: artifact.id,
     path: "product-research-reports/helium_tank_for_balloons_US_20260625/data.json",
@@ -135,6 +144,7 @@ beforeEach(() => {
     if (url.startsWith("/api/artifacts/file/")) {
       const decoded = decodeURIComponent(url.replace("/api/artifacts/file/", ""));
       if (decoded.endsWith("report.md")) return new Response("# 主报告\n\n## 结论\n\n暂缓观望。\n\n## 市场概况\n\nTop100 月销量为 12000。\n\n## VOC 差评分析\n\n容量虚标问题明显。");
+      if (decoded.endsWith("dashboard.html")) return new Response("<!doctype html><html><body><h1>选品分析看板</h1></body></html>", { headers: { "Content-Type": "text/html" } });
       if (decoded.endsWith("data.json")) return Response.json({ market: { sales: 12000 }, decision: { overall_score: 4.98 }, voc_analysis: { dimensions: [{ dimension: "容量虚标" }] } });
       if (decoded.endsWith("raw/competitor_reviews.json")) return Response.json({ B000000001: [{ "评星": 1, "标题": "Only filled a few balloons", "评论": "The tank did not fill the promised amount." }] });
       if (decoded.endsWith("raw/top100.json")) return Response.json([{ ASIN: "B000000001", "月销量": 12000 }]);
@@ -258,4 +268,116 @@ test("report workspace attaches evidence to the relevant report sections", async
 
   assert.match(rendered.container.textContent || "", /\$\.market\.sales/);
   assert.match(rendered.container.textContent || "", /12000/);
+});
+
+test("report workspace highlights the main report and dashboard as primary artifacts", async () => {
+  const rendered = await renderReact(<ReportWorkspace onClose={() => undefined} />);
+  cleanup = rendered.cleanup;
+
+  await new Promise((resolve) => setTimeout(resolve, 20));
+
+  const primary = rendered.container.querySelector(".primary-artifact-switcher");
+  assert.ok(primary);
+  assert.match(primary.textContent || "", /主报告/);
+  assert.match(primary.textContent || "", /选品分析看板/);
+  assert.match(primary.textContent || "", /阅读结论和逐段出处/);
+  assert.match(primary.textContent || "", /查看可视化指标/);
+
+  const secondaryTabs = rendered.container.querySelector(".file-tabs");
+  assert.ok(secondaryTabs);
+  assert.doesNotMatch(secondaryTabs.textContent || "", /主报告/);
+  assert.doesNotMatch(secondaryTabs.textContent || "", /选品分析看板/);
+});
+
+test("dashboard keeps the evidence panel and exposes dashboard evidence shortcuts", async () => {
+  const rendered = await renderReact(<ReportWorkspace onClose={() => undefined} />);
+  cleanup = rendered.cleanup;
+
+  await new Promise((resolve) => setTimeout(resolve, 20));
+
+  const dashboardButton = Array.from(rendered.container.querySelectorAll(".primary-artifact-card"))
+    .find((button) => button.textContent?.includes("选品分析看板"));
+  assert.ok(dashboardButton);
+  await click(dashboardButton);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+
+  const surface = rendered.container.querySelector(".reader-surface");
+  assert.ok(surface?.querySelector(".dashboard-reader"));
+  assert.ok(surface?.querySelector(".dashboard-frame"));
+  assert.match(surface?.textContent || "", /看板证据入口/);
+  assert.match(surface?.textContent || "", /Top100 月销量为 12000/);
+  assert.match(rendered.container.textContent || "", /源证据/);
+
+  const dashboardEvidenceButton = surface?.querySelector('[data-dashboard-evidence-id="market-top100-sales"]');
+  assert.ok(dashboardEvidenceButton);
+  await click(dashboardEvidenceButton);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+
+  assert.match(rendered.container.textContent || "", /当前证据来源/);
+  assert.match(rendered.container.textContent || "", /\$\.market\.sales/);
+});
+
+test("report workspace syncs the active file into the URL and can reset to the main report", async () => {
+  setupDom("http://localhost/?workspace=reports&open=product-research-reports%2Fhelium_tank_for_balloons_US_20260625%2Freport.md");
+  const rendered = await renderReact(<ReportWorkspace onClose={() => undefined} />);
+  cleanup = rendered.cleanup;
+
+  await new Promise((resolve) => setTimeout(resolve, 20));
+
+  const dashboardButton = Array.from(rendered.container.querySelectorAll(".primary-artifact-card"))
+    .find((button) => button.textContent?.includes("选品分析看板"));
+  assert.ok(dashboardButton);
+  await click(dashboardButton);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+
+  assert.match(window.location.search, /workspace=reports/);
+  assert.match(decodeURIComponent(window.location.search), /dashboard\.html/);
+
+  const resetButton = Array.from(rendered.container.querySelectorAll("button"))
+    .find((button) => button.textContent === "恢复主展示");
+  assert.ok(resetButton);
+  await click(resetButton);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+
+  assert.match(decodeURIComponent(window.location.search), /report\.md/);
+  assert.match(rendered.container.querySelector(".reader-surface")?.textContent || "", /主报告/);
+});
+
+test("report workspace restores a dashboard URL even when the matching artifact is not first", async () => {
+  const otherArtifact = {
+    ...artifact,
+    id: "artifact-other",
+    reportKind: "category-selection",
+    title: "other_report",
+    mainPath: "category-reports/other_report/report.md",
+    rootDir: "category-reports",
+    metadata: { folder: "category-reports/other_report", fileCount: 1 },
+  };
+  setupDom("http://localhost/?workspace=reports&open=product-research-reports%2Fhelium_tank_for_balloons_US_20260625%2Fdashboard.html");
+  globalThis.fetch = async (input) => {
+    const url = String(input);
+    if (url === "/api/artifacts") {
+      return Response.json([otherArtifact, artifact]);
+    }
+    if (url === "/api/artifacts/artifact-other") {
+      return Response.json({
+        artifact: otherArtifact,
+        files: [{ ...files[0], artifactId: otherArtifact.id, path: otherArtifact.mainPath }],
+        evidence: [],
+      });
+    }
+    if (url === "/api/artifacts/artifact-1") {
+      return Response.json({ artifact, files, evidence: [] });
+    }
+    return new Response("ok");
+  };
+
+  const rendered = await renderReact(<ReportWorkspace onClose={() => undefined} />);
+  cleanup = rendered.cleanup;
+
+  await new Promise((resolve) => setTimeout(resolve, 20));
+
+  assert.match(rendered.container.textContent || "", /helium tank for balloons · US/);
+  assert.ok(rendered.container.querySelector(".dashboard-reader"));
+  assert.match(decodeURIComponent(window.location.search), /dashboard\.html/);
 });

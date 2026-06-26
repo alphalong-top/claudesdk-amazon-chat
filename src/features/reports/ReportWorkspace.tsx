@@ -16,6 +16,7 @@ import {
 import { EvidenceDrawer } from "./EvidenceDrawer";
 import { ReportMarkdownViewer } from "./ReportMarkdownViewer";
 import { SourceDataViewer } from "./SourceDataViewer";
+import { provenanceLabel, provenanceTone } from "./provenance";
 
 function roleLabel(role: ArtifactFile["role"]) {
   if (role === "main") return "主报告";
@@ -32,6 +33,66 @@ function fileUrl(path: string) {
 
 function canRenderInline(file: ArtifactFile | null) {
   return !!file && (file.mediaType.startsWith("text/") || file.mediaType === "application/json");
+}
+
+function artifactContainsPath(artifact: ArtifactSummary, publicPath: string | null): boolean {
+  if (!publicPath) return false;
+  if (artifact.mainPath === publicPath) return true;
+  const folder = typeof artifact.metadata.folder === "string" ? artifact.metadata.folder : "";
+  if (folder && (publicPath === folder || publicPath.startsWith(`${folder}/`))) return true;
+  const root = artifact.rootDir.replace(/\/+$/, "");
+  const titlePrefix = `${root}/${artifact.title}`;
+  return publicPath.startsWith(`${titlePrefix}/`);
+}
+
+function syncReportPathToUrl(path: string) {
+  const params = new URLSearchParams(window.location.search);
+  if (params.get("workspace") !== "reports" && !params.get("report")) return;
+  params.delete("report");
+  params.set("workspace", "reports");
+  params.set("open", path);
+  window.history.replaceState({}, "", `/?${params.toString()}`);
+}
+
+function DashboardReader({
+  file,
+  evidence,
+  onOpenSource,
+}: {
+  file: ArtifactFile;
+  evidence: ArtifactDetail["evidence"];
+  onOpenSource: (path: string, jsonPath: string | null) => void;
+}) {
+  const dashboardEvidence = evidence.filter((item) => item.claimKind !== "agent_judgment").slice(0, 8);
+
+  return (
+    <div className="dashboard-reader">
+      <section className="dashboard-evidence-shortcuts" aria-label="看板证据入口">
+        <div>
+          <strong>看板证据入口</strong>
+          <p>看板用于快速查看可视化指标；点击下方出处可在右侧打开支撑数据，主报告负责完整结论和逐段解释。</p>
+        </div>
+        <div className="dashboard-evidence-list">
+          {dashboardEvidence.length > 0 ? dashboardEvidence.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className="dashboard-evidence-chip"
+              data-dashboard-evidence-id={item.claimId}
+              onClick={() => onOpenSource(item.sourceFilePath, item.jsonPath)}
+            >
+              <span className={`provenance-badge ${provenanceTone(item.claimKind)}`}>{provenanceLabel(item.claimKind)}</span>
+              <strong>{item.claimText}</strong>
+              <small>{item.sourceFilePath}{item.jsonPath ? ` · ${item.jsonPath}` : ""}</small>
+            </button>
+          )) : (
+            <span className="dashboard-evidence-empty">当前看板还没有结构化证据索引。</span>
+          )}
+        </div>
+      </section>
+      <iframe className="dashboard-frame" title={file.path} src={fileUrl(file.path)} />
+    </div>
+  );
 }
 
 export function ReportWorkspace({
@@ -59,7 +120,7 @@ export function ReportWorkspace({
     listArtifacts().then((items) => {
       setArtifacts(items);
       if (!activeId) {
-        const matched = initialOpenPath ? items.find((item) => item.mainPath === initialOpenPath) : null;
+        const matched = initialOpenPath ? items.find((item) => artifactContainsPath(item, initialOpenPath)) : null;
         setActiveId((matched || items[0])?.id || null);
       }
     }).catch(() => undefined);
@@ -96,6 +157,10 @@ export function ReportWorkspace({
   }, [sourcePreviewFile]);
 
   const dataFiles = useMemo(() => detail?.files.filter((file) => file.role === "data" || file.role === "raw" || file.role === "evidence") || [], [detail]);
+  const mainFile = useMemo(() => detail?.files.find((file) => file.path === detail.artifact.mainPath) || detail?.files.find((file) => file.role === "main") || null, [detail]);
+  const dashboardFile = useMemo(() => detail?.files.find((file) => file.role === "dashboard") || null, [detail]);
+  const primaryFiles = useMemo(() => [mainFile, dashboardFile].filter((file): file is ArtifactFile => !!file), [mainFile, dashboardFile]);
+  const secondaryFiles = useMemo(() => detail?.files.filter((file) => file.id !== mainFile?.id && file.id !== dashboardFile?.id) || [], [detail, mainFile, dashboardFile]);
   const roleCounts = useMemo(() => detail ? fileRoleSummary(detail.files) : null, [detail]);
   const hasSourceFiles = dataFiles.length > 0;
   const activeArtifact = detail?.artifact || artifacts.find((artifact) => artifact.id === activeId) || null;
@@ -105,7 +170,7 @@ export function ReportWorkspace({
     if (matched) {
       setSourcePreviewFile(matched);
       setSourcePreviewJsonPath(nextJsonPath);
-      if (activeFile?.mediaType !== "text/markdown") {
+      if (activeFile && activeFile.mediaType !== "text/markdown" && activeFile.mediaType !== "text/html") {
         setActiveFile(matched);
         setJsonPath(nextJsonPath);
       }
@@ -119,6 +184,16 @@ export function ReportWorkspace({
     setSourcePreviewContent("");
     setSourcePreviewJsonPath(null);
   }
+
+  function resetToMainDisplay() {
+    const file = mainFile || detail?.files[0] || null;
+    if (file) openFileInReader(file);
+  }
+
+  useEffect(() => {
+    if (!activeFile) return;
+    syncReportPathToUrl(activeFile.path);
+  }, [activeFile]);
 
   return (
     <div className="report-workspace-page">
@@ -172,6 +247,9 @@ export function ReportWorkspace({
                     </div>
                   </div>
                   <div className="artifact-header-actions">
+                    {mainFile && activeFile?.id !== mainFile.id ? (
+                      <button type="button" className="secondary-button" onClick={resetToMainDisplay}>恢复主展示</button>
+                    ) : null}
                     <a className="secondary-button" href={fileUrl(activeFile.path)} target="_blank" rel="noreferrer">原始文件</a>
                   </div>
                 </header>
@@ -185,8 +263,22 @@ export function ReportWorkspace({
                     <p>{evidenceStatusLabel(detail.evidence.length, hasSourceFiles)}。报告正文里每个关键小节旁边会显示对应证据，点击后跳到原始源文件和 JSON path。</p>
                   </div>
                 </section>
+                <section className="primary-artifact-switcher" aria-label="核心产物">
+                  {primaryFiles.map((file) => (
+                    <button
+                      key={file.id}
+                      type="button"
+                      className={`primary-artifact-card ${file.id === activeFile.id ? "active" : ""}`}
+                      onClick={() => openFileInReader(file)}
+                    >
+                      <span>{file.role === "dashboard" ? "选品分析看板" : "主报告"}</span>
+                      <strong>{file.role === "dashboard" ? "查看可视化指标" : "阅读结论和逐段出处"}</strong>
+                      <small>{fileDisplayName(file)}</small>
+                    </button>
+                  ))}
+                </section>
                 <nav className="file-tabs">
-                  {detail.files.map((file) => (
+                  {secondaryFiles.map((file) => (
                     <button key={file.id} type="button" className={file.id === activeFile.id ? "active" : ""} onClick={() => openFileInReader(file)}>
                       <span>{roleLabel(file.role)}</span>
                       <small>{fileDisplayName(file)}</small>
@@ -202,7 +294,7 @@ export function ReportWorkspace({
                       onOpenSource={openEvidenceSource}
                     />
                   ) : activeFile.mediaType === "text/html" ? (
-                    <iframe title={activeFile.path} src={fileUrl(activeFile.path)} />
+                    <DashboardReader file={activeFile} evidence={detail.evidence} onOpenSource={openEvidenceSource} />
                   ) : canRenderInline(activeFile) ? (
                     <SourceDataViewer
                       path={activeFile.path}

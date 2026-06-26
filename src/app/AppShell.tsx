@@ -354,7 +354,7 @@ export function AppShell() {
         onDelete={removeConversation}
         onRename={renameCurrentConversation}
         onArchive={archiveCurrentConversation}
-        onOpenReports={() => openReports(currentConversationReports[0]?.mainPath || null)}
+        onOpenReports={() => openReports()}
         onOpenConversationReports={openConversationReports}
         reportConversationIds={reportConversationIds}
         currentReportCount={currentConversationReports.length}

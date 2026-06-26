@@ -34,6 +34,22 @@ test("workflow cards fill the composer without sending a message", async () => {
   assert.deepEqual(sent, []);
 });
 
+test("workflow cards show full command text without ellipsis-only code", async () => {
+  const rendered = await renderReact(
+    <ChatWorkspace messages={[]} status="ready" onSend={() => undefined} onStop={() => undefined} />,
+  );
+  cleanup = rendered.cleanup;
+
+  const categoryCard = Array.from(rendered.container.querySelectorAll("button"))
+    .find((button) => button.textContent?.includes("品类选品"));
+  assert.ok(categoryCard);
+
+  const command = categoryCard.querySelector(".workflow-card-command");
+  assert.ok(command);
+  assert.equal(command.textContent, "/category-selection 请输入品类词 US --limit 50");
+  assert.equal(command.querySelector("code"), null);
+});
+
 test("slash command menu fills the selected command before submit", async () => {
   const sent: string[] = [];
   const rendered = await renderReact(

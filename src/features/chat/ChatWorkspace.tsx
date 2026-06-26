@@ -134,7 +134,7 @@ export function ChatWorkspace({
                   <strong>{item.summary}</strong>
                   <small>参数：{item.parameters}</small>
                   <small>输出：{item.output}</small>
-                  <code>{item.template}</code>
+                  <span className="workflow-card-command">{item.template}</span>
                 </button>
               ))}
             </div>

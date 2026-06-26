@@ -59,11 +59,16 @@ async function main() {
   if ((await page.locator(".chat-message.user").count()) !== 0) {
     throw new Error("workflow card unexpectedly sent a message");
   }
+  const categoryCommand = await page.locator(".template-grid").getByRole("button", { name: /品类选品/ }).locator(".workflow-card-command").textContent();
+  if (categoryCommand !== "/category-selection 请输入品类词 US --limit 50") {
+    throw new Error(`workflow command should render in full, got ${categoryCommand}`);
+  }
 
   await page.getByRole("button", { name: "报告工作台" }).click();
   await page.getByRole("heading", { name: "报告工作台" }).waitFor();
   await page.getByText("调研产物包").waitFor();
-  await page.getByText("按报告运行日期从新到旧排列").waitFor();
+  await page.getByText("按功能分组，组内按运行时间从新到旧排列。").waitFor();
+  await page.locator(".artifact-search-input").waitFor();
   const artifactGroups = page.locator(".artifact-kind-group");
   await artifactGroups.first().waitFor();
   const groupCount = await artifactGroups.count();

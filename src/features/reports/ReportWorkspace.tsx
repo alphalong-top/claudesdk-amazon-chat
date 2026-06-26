@@ -317,11 +317,27 @@ export function ReportWorkspace({
   const [sourcePreviewFile, setSourcePreviewFile] = useState<ArtifactFile | null>(null);
   const [sourcePreviewContent, setSourcePreviewContent] = useState("");
   const [sourcePreviewJsonPath, setSourcePreviewJsonPath] = useState<string | null>(null);
+  const [artifactSearch, setArtifactSearch] = useState("");
   const sortedArtifacts = useMemo(() => [...artifacts].sort(compareArtifactsByRunTime), [artifacts]);
+  const filteredArtifacts = useMemo(() => {
+    const query = artifactSearch.trim().toLowerCase();
+    if (!query) return sortedArtifacts;
+    return sortedArtifacts.filter((artifact) => {
+      const haystack = [
+        artifactTitle(artifact),
+        artifactKindLabel(artifact),
+        artifactFolderName(artifact),
+        artifactFolderLabel(artifact),
+        artifact.mainPath,
+        artifact.reportKind || "",
+      ].join(" ").toLowerCase();
+      return haystack.includes(query);
+    });
+  }, [artifactSearch, sortedArtifacts]);
   const artifactGroups = useMemo(() => {
     const groups: Array<{ key: string; label: string; items: ArtifactSummary[] }> = [];
     const indexByKey = new Map<string, number>();
-    for (const artifact of sortedArtifacts) {
+    for (const artifact of filteredArtifacts) {
       const key = artifact.reportKind || artifact.rootDir || artifact.type;
       const label = artifactKindLabel(artifact);
       const existingIndex = indexByKey.get(key);
@@ -333,7 +349,7 @@ export function ReportWorkspace({
       }
     }
     return groups;
-  }, [sortedArtifacts]);
+  }, [filteredArtifacts]);
 
   function replaceArtifacts(items: ArtifactSummary[]) {
     setArtifacts(items);
@@ -352,6 +368,13 @@ export function ReportWorkspace({
 
   useEffect(() => {
     if (!activeId) return;
+    setDetail(null);
+    setActiveFile(null);
+    setContent("");
+    setJsonPath(null);
+    setSourcePreviewFile(null);
+    setSourcePreviewContent("");
+    setSourcePreviewJsonPath(null);
     getArtifact(activeId).then((next) => {
       setDetail(next);
       const requested = initialOpenPath ? next.files.find((file) => file.path === initialOpenPath) : null;
@@ -363,6 +386,12 @@ export function ReportWorkspace({
       setSourcePreviewJsonPath(null);
     }).catch(() => undefined);
   }, [activeId, initialOpenPath]);
+
+  useEffect(() => {
+    if (!artifactSearch.trim()) return;
+    if (activeId && filteredArtifacts.some((artifact) => artifact.id === activeId)) return;
+    setActiveId(filteredArtifacts[0]?.id || null);
+  }, [activeId, artifactSearch, filteredArtifacts]);
 
   useEffect(() => {
     if (!activeFile || !canRenderInline(activeFile)) {
@@ -441,9 +470,21 @@ export function ReportWorkspace({
             <button type="button" onClick={() => listArtifacts().then(replaceArtifacts)}>刷新</button>
           </div>
         </div>
-        <p className="artifact-list-help">按报告运行日期从新到旧排列。每一项是一整次调研产物。</p>
+        <label className="artifact-search">
+          <span>搜索报告</span>
+          <input
+            className="artifact-search-input"
+            type="search"
+            value={artifactSearch}
+            onChange={(event) => setArtifactSearch(event.target.value)}
+            placeholder="搜索关键词、ASIN、功能或目录"
+          />
+        </label>
+        <p className="artifact-list-help">按功能分组，组内按运行时间从新到旧排列。</p>
         <div className="artifact-list">
-          {artifactGroups.map((group) => (
+          {artifactGroups.length === 0 ? (
+            <p className="empty-note">没有匹配的报告。</p>
+          ) : artifactGroups.map((group) => (
             <section key={group.key} className="artifact-kind-group" aria-label={group.label}>
               <div className="artifact-kind-group-heading">
                 <span>{group.label}</span>
@@ -557,9 +598,8 @@ export function ReportWorkspace({
             ) : (
               <>
                 <section className="evidence-empty source-landing">
-                  <strong>点击正文旁的“出处”</strong>
-                  <p>右侧会打开该段结论对应的原始数据、脚本统计或 AI 判断来源。</p>
-                  <p>报告正文外不再重复罗列整份证据清单。</p>
+                  <strong>在正文或看板旁点“出处”查看来源</strong>
+                  <p>这里会显示对应段落的原始数据、脚本统计或 AI 判断依据。</p>
                 </section>
                 <details className="source-file-disclosure">
                   <summary>浏览源文件 <span>{dataFiles.length}</span></summary>

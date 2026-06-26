@@ -2,7 +2,7 @@ import { strict as assert } from "node:assert";
 import { afterEach, beforeEach, test } from "node:test";
 import React from "react";
 import { ReportWorkspace } from "./ReportWorkspace";
-import { click, renderReact, setupDom } from "../../test/domTestUtils";
+import { click, input, renderReact, setupDom } from "../../test/domTestUtils";
 
 let cleanup: (() => void) | null = null;
 
@@ -288,6 +288,50 @@ test("report workspace groups artifact packages by workflow kind", async () => {
   assert.match(groups[1].textContent || "", /1 份/);
 });
 
+test("report workspace filters artifact packages by search text", async () => {
+  const categoryArtifact = {
+    ...artifact,
+    id: "artifact-category",
+    title: "party_balloons_US_20260625",
+    mainPath: "category-reports/party_balloons_US_20260625/report.md",
+    rootDir: "category-reports",
+    reportKind: "category-selection",
+    metadata: { folder: "category-reports/party_balloons_US_20260625", fileCount: 7 },
+  };
+  const productArtifact = {
+    ...artifact,
+    id: "artifact-product",
+    title: "helium_tank_for_balloons_US_20260626_192530",
+    mainPath: "product-research-reports/helium_tank_for_balloons_US_20260626_192530/report.md",
+    metadata: { folder: "product-research-reports/helium_tank_for_balloons_US_20260626_192530", fileCount: 37 },
+  };
+
+  globalThis.fetch = async (request) => {
+    const url = String(request);
+    if (url === "/api/artifacts") return Response.json([categoryArtifact, productArtifact]);
+    if (url === "/api/artifacts/artifact-category") {
+      return Response.json({ artifact: categoryArtifact, files: [{ ...files[0], artifactId: categoryArtifact.id, path: categoryArtifact.mainPath }], evidence: [] });
+    }
+    if (url === "/api/artifacts/artifact-product") {
+      return Response.json({ artifact: productArtifact, files: [{ ...files[0], artifactId: productArtifact.id, path: productArtifact.mainPath }], evidence: [] });
+    }
+    if (url.startsWith("/api/artifacts/file/")) return new Response("# Category report");
+    return new Response("not found", { status: 404 });
+  };
+
+  const rendered = await renderReact(<ReportWorkspace onClose={() => undefined} />);
+  cleanup = rendered.cleanup;
+  await new Promise((resolve) => setTimeout(resolve, 20));
+
+  const search = rendered.container.querySelector(".artifact-search-input") as HTMLInputElement | null;
+  assert.ok(search);
+  await input(search, "party");
+
+  assert.match(rendered.container.textContent || "", /party balloons · US/);
+  assert.doesNotMatch(rendered.container.textContent || "", /helium tank for balloons · US/);
+  assert.equal(rendered.container.querySelectorAll(".artifact-kind-group").length, 1);
+});
+
 test("report workspace puts the return action on the left side of the top bar", async () => {
   const rendered = await renderReact(<ReportWorkspace onClose={() => undefined} />);
   cleanup = rendered.cleanup;
@@ -411,7 +455,8 @@ test("dashboard opens directly without a repeated evidence shortcut block", asyn
   assert.ok(surface?.querySelector(".dashboard-frame"));
   assert.doesNotMatch(surface?.textContent || "", /看板证据入口/);
   assert.equal(surface?.querySelector(".dashboard-evidence-shortcuts"), null);
-  assert.match(rendered.container.textContent || "", /点击正文旁的“出处”/);
+  assert.match(rendered.container.textContent || "", /在正文或看板旁点“出处”查看来源/);
+  assert.doesNotMatch(rendered.container.textContent || "", /报告正文外不再重复罗列整份证据清单/);
 });
 
 test("dashboard iframe expands to the loaded document height instead of nesting its own scrollbar", async () => {

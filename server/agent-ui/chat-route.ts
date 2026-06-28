@@ -68,10 +68,10 @@ export function toUiMessages(messages: MessageDto[]): ChatMessage[] {
   }));
 }
 
-function conversationTitleFrom(text: string): string {
+export function conversationTitleFrom(text: string): string {
   const normalized = text.replace(/\s+/g, " ").trim();
   if (!normalized) return "新会话";
-  return normalized.length > 48 ? `${normalized.slice(0, 48)}...` : normalized;
+  return normalized;
 }
 
 function getConversationId(payload: unknown): string | null {

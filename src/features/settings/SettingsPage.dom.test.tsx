@@ -63,10 +63,25 @@ test("settings page exposes fallback state and closes as a modal panel", async (
   assert.match(text, /AI 开启/);
   assert.match(text, /MCP 开启/);
   assert.match(text, /sk-\*\*\*1234/);
+  assert.match(text, /保存 AI 配置/);
+  assert.match(text, /保存 Sorftime 配置/);
 
   const closeButton = Array.from(rendered.container.querySelectorAll("button"))
     .find((button) => button.textContent === "关闭");
   assert.ok(closeButton);
   await click(closeButton);
   assert.equal(closed, true);
+});
+
+test("settings page keeps save buttons visible inside the modal", async () => {
+  const rendered = await renderReact(<SettingsPage onClose={() => undefined} />);
+  cleanup = rendered.cleanup;
+
+  await new Promise((resolve) => setTimeout(resolve, 20));
+
+  const text = rendered.container.textContent || "";
+  assert.match(text, /保存 AI 配置/);
+  assert.match(text, /保存 Sorftime 配置/);
+  assert.match(text, /测试/);
+  assert.equal(rendered.container.querySelector(".settings-actions") !== null, true);
 });

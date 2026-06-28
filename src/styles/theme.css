@@ -67,9 +67,12 @@ button {
   width: 38px;
   height: 38px;
   border-radius: 8px;
-  background: var(--ink);
-  color: #fff;
-  font-weight: 800;
+  border: 1px solid rgba(23, 108, 104, 0.18);
+  background:
+    radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.96), rgba(255, 255, 255, 0.58)),
+    linear-gradient(135deg, rgba(23, 108, 104, 0.16), rgba(183, 95, 50, 0.16));
+  color: var(--accent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
 }
 
 .brand-block h1,
@@ -116,12 +119,28 @@ button {
   color: var(--ink);
   padding: 11px;
   text-align: left;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75);
+  transition: border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease, transform 160ms ease, color 160ms ease;
 }
 
 .sidebar-report-button > svg {
   display: grid;
   place-self: center;
   color: var(--accent);
+}
+
+.sidebar-report-button.arrival-active {
+  border-color: rgba(23, 108, 104, 0.42);
+  background: linear-gradient(180deg, rgba(23, 108, 104, 0.18), rgba(255, 255, 255, 0.94));
+  box-shadow:
+    0 0 0 1px rgba(23, 108, 104, 0.08),
+    0 14px 26px rgba(23, 108, 104, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  transform: translateY(-1px);
+}
+
+.sidebar-report-button.arrival-active > svg {
+  color: var(--accent-2);
 }
 
 .sidebar-report-button span,
@@ -133,9 +152,8 @@ button {
 
 .sidebar-report-button strong,
 .sidebar-report-button small {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .sidebar-report-button strong {
@@ -222,7 +240,8 @@ a.secondary-button {
 }
 
 .report-refresh-indicator.is-updated {
-  background: rgba(23, 108, 104, 0.12);
+  background: rgba(23, 108, 104, 0.14);
+  animation: report-pop 2.2s ease-in-out 1;
 }
 
 .report-refresh-indicator.is-failed {
@@ -239,6 +258,21 @@ a.secondary-button {
   50% {
     opacity: 1;
     transform: scale(1);
+  }
+}
+
+@keyframes report-pop {
+  0% {
+    transform: translateY(0) scale(0.96);
+    box-shadow: 0 0 0 rgba(23, 108, 104, 0);
+  }
+  24% {
+    transform: translateY(-1px) scale(1.02);
+    box-shadow: 0 10px 24px rgba(23, 108, 104, 0.12);
+  }
+  100% {
+    transform: translateY(0) scale(1);
+    box-shadow: 0 0 0 rgba(23, 108, 104, 0);
   }
 }
 
@@ -287,9 +321,12 @@ a.secondary-button {
 }
 
 .conversation-item span {
+  display: -webkit-box;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   font-size: 13px;
   font-weight: 700;
 }
@@ -308,11 +345,27 @@ a.secondary-button {
   border-radius: 6px;
   background: transparent;
   color: var(--muted);
+  transition: background-color 120ms ease, color 120ms ease, transform 120ms ease, box-shadow 120ms ease;
 }
 
 .icon-action:hover {
   background: #f0e6dc;
   color: var(--ink);
+}
+
+.icon-action.report-action {
+  color: var(--accent);
+}
+
+.icon-action.report-action:hover {
+  background: rgba(23, 108, 104, 0.12);
+  color: var(--accent-2);
+}
+
+.icon-action.report-action.active {
+  background: rgba(23, 108, 104, 0.16);
+  color: var(--accent-2);
+  box-shadow: inset 0 0 0 1px rgba(23, 108, 104, 0.18);
 }
 
 .icon-action.danger:hover {
@@ -840,11 +893,11 @@ a.secondary-button {
 }
 
 .command-menu small {
-  overflow: hidden;
-  text-overflow: ellipsis;
   color: var(--muted);
-  white-space: nowrap;
   font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .composer textarea {
@@ -939,6 +992,20 @@ a.secondary-button {
   padding: 12px;
   color: var(--ink);
   text-align: left;
+  transition: border-color 180ms ease, background-color 180ms ease, transform 180ms ease, box-shadow 180ms ease;
+}
+
+.current-report-card.arrival-active {
+  border-color: rgba(23, 108, 104, 0.5);
+  background: linear-gradient(180deg, rgba(23, 108, 104, 0.14), rgba(255, 255, 255, 0.94));
+  box-shadow:
+    0 0 0 1px rgba(23, 108, 104, 0.08),
+    0 14px 28px rgba(23, 108, 104, 0.1);
+  transform: translateY(-1px);
+}
+
+.current-report-card.arrival-active span {
+  background: var(--accent-2);
 }
 
 .current-report-card--status {
@@ -970,9 +1037,8 @@ a.secondary-button {
 .current-report-card strong,
 .current-report-card small,
 .current-report-card em {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .current-report-card strong {
@@ -1013,9 +1079,8 @@ a.secondary-button {
 .timeline-event strong,
 .timeline-event span {
   display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .timeline-event strong {
@@ -1078,14 +1143,27 @@ a.secondary-button {
 .report-group {
   display: block;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .report-name {
   font-size: 13px;
   font-weight: 800;
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.report-group {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  line-height: 1.45;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .provenance-note {
@@ -1163,13 +1241,13 @@ a.secondary-button {
 }
 
 .report-workspace-context span {
-  overflow: hidden;
   max-width: min(42vw, 520px);
   color: var(--muted);
-  text-overflow: ellipsis;
-  white-space: nowrap;
   font-size: 13px;
   font-weight: 800;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .report-back-button {
@@ -1423,9 +1501,12 @@ a.secondary-button {
 }
 
 .source-file-list strong {
+  display: -webkit-box;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .artifact-list strong {
@@ -1437,6 +1518,13 @@ a.secondary-button {
   white-space: normal;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
+}
+
+.artifact-card-title,
+.artifact-folder-hint,
+.artifact-card-meta {
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .artifact-list span,
@@ -1451,9 +1539,9 @@ a.secondary-button {
   display: -webkit-box;
   overflow: hidden;
   white-space: normal;
+  line-height: 1.45;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-  line-height: 1.45;
 }
 
 .artifact-list small {
@@ -1772,19 +1860,19 @@ a.secondary-button {
 }
 
 .report-evidence-chip strong {
-  overflow: hidden;
   color: var(--ink);
   font-size: 12px;
   line-height: 1.45;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .report-evidence-chip small {
-  overflow: hidden;
   color: var(--muted);
   font-size: 11px;
   line-height: 1.4;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .source-file-list,
@@ -1939,9 +2027,12 @@ a.secondary-button {
 
 .source-header strong,
 .source-header span {
+  display: -webkit-box;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .source-header strong {
@@ -2172,7 +2263,7 @@ a.secondary-button {
 
 .settings-actions {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, max-content));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   justify-content: end;
   gap: 10px;
   margin-top: 4px;
@@ -2180,6 +2271,11 @@ a.secondary-button {
 
 .settings-actions button {
   white-space: nowrap;
+}
+
+.settings-close-button {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .settings-status,
@@ -2269,7 +2365,7 @@ a.secondary-button {
 }
 
 .settings-modal {
-  width: min(760px, 100vw);
+  width: min(920px, 100vw);
   height: 100vh;
   overflow: auto;
   border-left: 1px solid var(--border);
@@ -2279,6 +2375,25 @@ a.secondary-button {
 
 .settings-modal .settings-page {
   min-height: 100%;
+  max-width: none;
+}
+
+.settings-page .artifact-header {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.settings-page .artifact-header > div {
+  min-width: 0;
+}
+
+.settings-page .artifact-header h2 {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.settings-page .artifact-header a,
+.settings-page .artifact-header button {
+  white-space: nowrap;
 }
 
 @media (max-width: 1180px) {
@@ -2382,6 +2497,14 @@ a.secondary-button {
 
   .settings-grid {
     grid-template-columns: 1fr;
+  }
+
+  .settings-actions {
+    grid-template-columns: 1fr;
+  }
+
+  .settings-actions button {
+    width: 100%;
   }
 
   .chat-message {

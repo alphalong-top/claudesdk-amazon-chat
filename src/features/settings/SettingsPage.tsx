@@ -97,9 +97,9 @@ export function SettingsPage({ onClose }: { onClose?: () => void }) {
           <h2>系统配置</h2>
         </div>
         {onClose ? (
-          <button type="button" className="secondary-button" onClick={onClose}>关闭</button>
+          <button type="button" className="secondary-button settings-close-button" onClick={onClose}>关闭</button>
         ) : (
-          <a className="secondary-button" href="/">返回工作台</a>
+          <a className="secondary-button settings-close-button" href="/">返回工作台</a>
         )}
       </header>
 

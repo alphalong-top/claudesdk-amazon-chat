@@ -40,6 +40,10 @@ Server fallback is opt-in and off by default. When enabled, database-backed sett
 
 The backend `.env` AI configuration is for local Codex runs launched directly inside this project and for operational diagnostics, not for browser users. The local Codex path can use all five project commands through `AGENTS.md` and `.agents/skills/`.
 
+## UI Display Rules
+
+User-facing conversation titles, report names, folder paths, source paths, commands, and workflow parameters must be stored and transported in full. The UI may visually truncate long labels to protect layout, but every truncated primary label must provide a way to view the full value, such as `title` tooltip, an expandable detail view, or opening the item. Do not create server-side string truncation with `...` for these primary labels. Masked secret previews are the exception.
+
 ## Production Deployment
 
 The live site is `https://amz-chat.alphalong.top/`.

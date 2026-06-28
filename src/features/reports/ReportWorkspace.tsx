@@ -464,7 +464,7 @@ export function ReportWorkspace({
           <h2>报告工作台</h2>
         </div>
         <div className="report-workspace-context">
-          {activeArtifact ? <span>{artifactTitle(activeArtifact)}</span> : <span>暂无产物</span>}
+          {activeArtifact ? <span title={artifactTitle(activeArtifact)}>{artifactTitle(activeArtifact)}</span> : <span>暂无产物</span>}
         </div>
       </header>
       <aside className="artifact-list-panel">
@@ -500,13 +500,13 @@ export function ReportWorkspace({
               </div>
               <div className="artifact-kind-group-list">
                 {group.items.map((artifact) => (
-                  <button key={artifact.id} type="button" className={artifact.id === activeId ? "active" : ""} onClick={() => setActiveId(artifact.id)}>
+                  <button key={artifact.id} type="button" className={artifact.id === activeId ? "active" : ""} title={artifactTitle(artifact)} onClick={() => setActiveId(artifact.id)}>
                     <span className="artifact-card-top">
                       <span className="artifact-kind-pill">{artifactKindLabel(artifact)}</span>
                       <span className="artifact-run-date">{artifactRunDateLabel(artifact)}</span>
                     </span>
                     <strong className="artifact-card-title" title={artifactTitle(artifact)}>{artifactTitle(artifact)}</strong>
-                    <span className="artifact-card-meta">{artifactFileCountLabel(artifact)}</span>
+                    <span className="artifact-card-meta" title={`${artifactFileCountLabel(artifact)} · ${artifact.mainPath}`}>{artifactFileCountLabel(artifact)}</span>
                     <small className="artifact-folder-hint" title={artifactFolderLabel(artifact)}>目录：{artifactFolderName(artifact)}</small>
                   </button>
                 ))}
@@ -523,8 +523,8 @@ export function ReportWorkspace({
               <>
                 <header className="artifact-header">
                   <div>
-                    <p>{artifactKindLabel(detail.artifact)} · {artifactFolderLabel(detail.artifact)}</p>
-                    <h2>{artifactTitle(detail.artifact)}</h2>
+                    <p title={`${artifactKindLabel(detail.artifact)} · ${artifactFolderLabel(detail.artifact)} · ${detail.artifact.mainPath}`}>{artifactKindLabel(detail.artifact)} · {artifactFolderLabel(detail.artifact)}</p>
+                    <h2 title={artifactTitle(detail.artifact)}>{artifactTitle(detail.artifact)}</h2>
                     <div className="artifact-meta-row">
                       <span>{roleCounts ? roleCountLabel(roleCounts) : "加载文件中"}</span>
                       <span>{evidenceStatusLabel(detail.evidence.length, hasSourceFiles)}</span>
@@ -613,9 +613,9 @@ export function ReportWorkspace({
                   <summary>浏览源文件 <span>{dataFiles.length}</span></summary>
                   <section className="source-file-list">
                     {dataFiles.map((file) => (
-                      <button key={file.id} type="button" className={activeFile?.id === file.id ? "active" : ""} onClick={() => openFileInReader(file)}>
-                        <strong>{fileDisplayName(file)}</strong>
-                        <span>{filePurpose(file)}</span>
+                      <button key={file.id} type="button" className={activeFile?.id === file.id ? "active" : ""} title={file.path} onClick={() => openFileInReader(file)}>
+                        <strong title={fileDisplayName(file)}>{fileDisplayName(file)}</strong>
+                        <span title={`${filePurpose(file)} · ${file.path}`}>{filePurpose(file)}</span>
                       </button>
                     ))}
                   </section>

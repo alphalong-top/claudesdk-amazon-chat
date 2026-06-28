@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { createConversation } from "../db/repositories/conversations.js";
 import { createRun } from "../db/repositories/runs.js";
 import { runMigrations } from "../db/migrate.js";
-import { bindRunArtifacts, extractLastUserText, formatAgentRunError, splitAssistantTextForDisplay, toUiMessages, validateWebChatRuntimeConfig } from "./chat-route.js";
+import { bindRunArtifacts, conversationTitleFrom, extractLastUserText, formatAgentRunError, splitAssistantTextForDisplay, toUiMessages, validateWebChatRuntimeConfig } from "./chat-route.js";
 
 runMigrations();
 
@@ -30,6 +30,11 @@ test("extractLastUserText supports plain content fallback", () => {
   });
 
   assert.equal(text, "legacy content");
+});
+
+test("conversationTitleFrom keeps the full query text visible", () => {
+  const title = conversationTitleFrom('/product-research "helium tank for balloons at home" US');
+  assert.equal(title, '/product-research "helium tank for balloons at home" US');
 });
 
 test("toUiMessages converts persisted messages to text parts", () => {

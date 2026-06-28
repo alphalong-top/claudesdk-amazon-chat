@@ -1,4 +1,4 @@
-import { Archive, FileText, FolderOpen, Pencil, Trash2 } from "lucide-react";
+import { Archive, FileText, FolderOpen, Orbit, Pencil, Trash2 } from "lucide-react";
 import type { ConversationListItem } from "../../api/conversations";
 import { conversationActionLabels } from "./conversationActions";
 
@@ -18,6 +18,7 @@ export function ConversationSidebar({
   onOpenConversationReports,
   reportConversationIds,
   currentReportCount,
+  reportArrivalActive,
   pendingActionId,
 }: {
   conversations: ConversationListItem[];
@@ -31,19 +32,22 @@ export function ConversationSidebar({
   onOpenConversationReports: (id: string) => void;
   reportConversationIds?: ReadonlySet<string>;
   currentReportCount?: number;
+  reportArrivalActive?: boolean;
   pendingActionId?: string | null;
 }) {
   return (
     <aside className="conversation-sidebar">
       <div className="brand-block">
-        <div className="brand-mark">A</div>
+        <div className="brand-mark" aria-hidden="true">
+          <Orbit size={20} strokeWidth={2.1} />
+        </div>
         <div>
           <h1>AmazonChat</h1>
           <p>Seller Research Workbench</p>
         </div>
       </div>
       <button type="button" className="new-chat-button" onClick={onCreate}>新建调研</button>
-      <button type="button" className="sidebar-report-button" onClick={onOpenReports}>
+      <button type="button" className={`sidebar-report-button ${reportArrivalActive ? "arrival-active" : ""}`} onClick={onOpenReports}>
         <FolderOpen aria-hidden="true" size={18} strokeWidth={2.2} />
         <span>
           <strong>{currentReportCount ? "打开当前会话报告" : "查看报告工作台"}</strong>
@@ -60,14 +64,14 @@ export function ConversationSidebar({
           conversations.map((item) => (
             <div key={item.id} className={`conversation-item ${item.id === activeId ? "active" : ""}`}>
               <button type="button" onClick={() => onSelect(item.id)} disabled={pendingActionId === item.id}>
-                <span>{item.title}</span>
+                <span title={item.title}>{item.title}</span>
                 <small>{timeLabel(item.updatedAt)}</small>
               </button>
               <div className="conversation-actions">
                 {reportConversationIds?.has(item.id) ? (
                   <button
                     type="button"
-                    className="icon-action"
+                    className={`icon-action report-action ${item.id === activeId ? "active" : ""}`}
                     aria-label="报告"
                     data-tooltip="报告"
                     onClick={() => onOpenConversationReports(item.id)}

@@ -27,10 +27,11 @@ function conversation(id: string, title: string) {
 
 test("sidebar shows report actions only for conversations with reports", async () => {
   const opened: string[] = [];
+  const longTitle = '/product-research "helium tank for balloons at home with party kits and accessories" US';
   const rendered = await renderReact(
     <ConversationSidebar
       conversations={[
-        conversation("conversation-with-report", "Helium tanks"),
+        conversation("conversation-with-report", longTitle),
         conversation("conversation-without-report", "Casual chat"),
       ]}
       activeId={null}
@@ -43,16 +44,21 @@ test("sidebar shows report actions only for conversations with reports", async (
       onOpenConversationReports={(id) => opened.push(id)}
       reportConversationIds={new Set(["conversation-with-report"])}
       currentReportCount={0}
+      reportArrivalActive={true}
     />,
   );
   cleanup = rendered.cleanup;
 
-  assert.equal(rendered.container.querySelectorAll(".sidebar-report-button").length, 1);
+  const reportButton = rendered.container.querySelector<HTMLButtonElement>(".sidebar-report-button");
+  assert.ok(reportButton);
+  assert.equal(reportButton.classList.contains("arrival-active"), true);
   assert.equal(rendered.container.querySelector(".sidebar-link"), null);
+  assert.equal(rendered.container.querySelector(".conversation-item span")?.getAttribute("title"), longTitle);
 
   const reportActions = rendered.container.querySelectorAll<HTMLButtonElement>(".conversation-actions [aria-label='报告']");
   assert.equal(reportActions.length, 1);
   const reportAction = reportActions[0];
+  assert.equal(reportAction.classList.contains("report-action"), true);
   await click(reportAction);
 
   assert.deepEqual(opened, ["conversation-with-report"]);

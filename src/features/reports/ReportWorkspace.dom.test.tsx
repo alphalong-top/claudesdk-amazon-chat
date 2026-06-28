@@ -248,6 +248,19 @@ test("report workspace lists artifact packages by workflow kind and run date", a
   assert.match(cards[2].textContent || "", /2026-06-25/);
 });
 
+test("report workspace shows artifact package titles without truncating them into ellipses", async () => {
+  const rendered = await renderReact(<ReportWorkspace onClose={() => undefined} />);
+  cleanup = rendered.cleanup;
+
+  await new Promise((resolve) => setTimeout(resolve, 20));
+
+  const title = rendered.container.querySelector(".artifact-card-title");
+  assert.ok(title);
+  assert.doesNotMatch(title.textContent || "", /\.\.\./);
+  assert.match(title.textContent || "", /helium tank for balloons/);
+  assert.equal(title.classList.contains("artifact-card-title"), true);
+});
+
 test("report workspace groups artifact packages by workflow kind", async () => {
   const categoryArtifact = {
     ...artifact,

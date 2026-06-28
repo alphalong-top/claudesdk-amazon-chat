@@ -31,6 +31,7 @@ export function AppShell() {
   const activeConversationIdRef = useRef<string | null>(null);
   const [reports, setReports] = useState<ArtifactSummary[]>([]);
   const [reportRefreshStatus, setReportRefreshStatus] = useState<"idle" | "refreshing" | "updated" | "failed">("idle");
+  const [reportArrivalStamp, setReportArrivalStamp] = useState(0);
   const [toolEvents, setToolEvents] = useState<ToolEventData[]>([]);
   const [runStatus, setRunStatus] = useState<RunStatusData | null>(null);
   const [pendingConversationActionId, setPendingConversationActionId] = useState<string | null>(null);
@@ -68,7 +69,7 @@ export function AppShell() {
     return items;
   }, []);
 
-  const refreshReports = useCallback(async (options: { showStatus?: boolean } = {}) => {
+  const refreshReports = useCallback(async (options: { showStatus?: boolean; markArrival?: boolean } = {}) => {
     if (options.showStatus) setReportRefreshStatus("refreshing");
     try {
       const items = await listArtifacts();
@@ -77,12 +78,21 @@ export function AppShell() {
         setReportRefreshStatus("updated");
         window.setTimeout(() => setReportRefreshStatus("idle"), 2200);
       }
+      if (options.markArrival) {
+        setReportArrivalStamp(Date.now());
+      }
       return items;
     } catch (error) {
       if (options.showStatus) setReportRefreshStatus("failed");
       throw error;
     }
   }, []);
+
+  useEffect(() => {
+    if (reportArrivalStamp <= 0) return;
+    const timer = window.setTimeout(() => setReportArrivalStamp(0), 3200);
+    return () => window.clearTimeout(timer);
+  }, [reportArrivalStamp]);
 
   const transport = useMemo(
     () =>
@@ -134,7 +144,7 @@ export function AppShell() {
           console.error("[Workbench][RunFailed]", part.data);
         }
         if (part.data.status === "completed") {
-          refreshReports({ showStatus: true }).catch(() => undefined);
+          refreshReports({ showStatus: true, markArrival: true }).catch(() => undefined);
         }
       }
     },
@@ -157,6 +167,7 @@ export function AppShell() {
     [activeConversationId, chat.messages, reports, runStatus?.runId],
   );
   const currentConversationReports = currentReport.matched ? currentReport.artifacts : [];
+  const reportArrivalActive = reportArrivalStamp > 0;
   const reportConversationIds = useMemo(
     () => new Set(reports.map((artifact) => artifact.conversationId).filter((id): id is string => !!id)),
     [reports],
@@ -358,6 +369,7 @@ export function AppShell() {
         onOpenConversationReports={openConversationReports}
         reportConversationIds={reportConversationIds}
         currentReportCount={currentConversationReports.length}
+        reportArrivalActive={reportArrivalActive}
         pendingActionId={pendingConversationActionId}
       />
       <div className="workbench-grid">
@@ -373,6 +385,7 @@ export function AppShell() {
             current={currentReport}
             runStatus={runStatus}
             refreshStatus={reportRefreshStatus}
+            arrivalActive={reportArrivalActive}
             onOpen={openReport}
             onRefresh={() => refreshReports({ showStatus: true }).catch(() => undefined)}
           />

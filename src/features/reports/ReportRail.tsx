@@ -8,6 +8,7 @@ export function ReportRail({
   current,
   runStatus,
   refreshStatus = "idle",
+  arrivalActive = false,
   onOpen,
   onRefresh,
 }: {
@@ -15,6 +16,7 @@ export function ReportRail({
   current?: CurrentReportSelection;
   runStatus?: RunStatusData | null;
   refreshStatus?: "idle" | "refreshing" | "updated" | "failed";
+  arrivalActive?: boolean;
   onOpen: (path: string) => void;
   onRefresh: () => void;
 }) {
@@ -37,10 +39,10 @@ export function ReportRail({
         </div>
       </div>
       {directArtifact ? (
-        <button type="button" className="current-report-card" onClick={() => onOpen(directArtifact.mainPath)}>
+        <button type="button" className={`current-report-card ${arrivalActive ? "arrival-active" : ""}`} title={artifactTitle(directArtifact)} onClick={() => onOpen(directArtifact.mainPath)}>
           <span>打开本次会话最新报告</span>
           <strong>{artifactTitle(directArtifact)}</strong>
-          <small>{artifactKindLabel(directArtifact)} · {formatArtifactTime(directArtifact)}</small>
+          <small title={`${artifactKindLabel(directArtifact)} · ${formatArtifactTime(directArtifact)} · ${directArtifact.mainPath}`}>{artifactKindLabel(directArtifact)} · {formatArtifactTime(directArtifact)}</small>
           <em>本会话共 {conversationArtifacts.length || 1} 份产物</em>
         </button>
       ) : (
@@ -56,11 +58,11 @@ export function ReportRail({
           <div className="report-list-heading">本会话产物 · {conversationArtifacts.length} 份</div>
           <div className="conversation-report-list">
             {conversationArtifacts.map((artifact) => (
-              <button key={artifact.id} type="button" className="conversation-report-row" onClick={() => onOpen(artifact.mainPath)}>
+              <button key={artifact.id} type="button" className="conversation-report-row" title={artifactTitle(artifact)} onClick={() => onOpen(artifact.mainPath)}>
                 <span className="report-kind">{artifactKindLabel(artifact).slice(0, 2)}</span>
                 <span className="report-main">
                   <span className="report-name">{artifactTitle(artifact)}</span>
-                  <span className="report-group">{artifactKindLabel(artifact)} · {formatArtifactTime(artifact)}</span>
+                  <span className="report-group" title={`${artifactKindLabel(artifact)} · ${formatArtifactTime(artifact)} · ${artifact.mainPath}`}>{artifactKindLabel(artifact)} · {formatArtifactTime(artifact)}</span>
                 </span>
               </button>
             ))}
@@ -73,11 +75,11 @@ export function ReportRail({
           <p className="empty-note">分析完成后，报告会自动出现在这里。</p>
         ) : (
           orderedFiles.slice(0, 12).map((artifact) => (
-            <button key={artifact.id} type="button" className="report-row" onClick={() => onOpen(artifact.mainPath)}>
+            <button key={artifact.id} type="button" className="report-row" title={artifactTitle(artifact)} onClick={() => onOpen(artifact.mainPath)}>
               <span className="report-kind">{artifactKindLabel(artifact).slice(0, 2)}</span>
               <span className="report-main">
                 <span className="report-name">{artifactTitle(artifact)}</span>
-                <span className="report-group">{artifactKindLabel(artifact)} · {formatArtifactTime(artifact)} · {artifactFolderLabel(artifact)}</span>
+                <span className="report-group" title={`${artifactKindLabel(artifact)} · ${formatArtifactTime(artifact)} · ${artifactFolderLabel(artifact)} · ${artifact.mainPath}`}>{artifactKindLabel(artifact)} · {formatArtifactTime(artifact)} · {artifactFolderLabel(artifact)}</span>
               </span>
             </button>
           ))

@@ -922,7 +922,7 @@ a.secondary-button {
 
 .right-rail {
   display: grid;
-  grid-template-rows: minmax(0, 1fr) minmax(260px, 42vh);
+  grid-template-rows: auto minmax(0, 1fr);
   gap: 14px;
   min-width: 0;
   min-height: 0;
@@ -941,6 +941,80 @@ a.secondary-button {
   border-radius: 8px;
   background: rgba(251, 250, 247, 0.92);
   padding: 14px;
+}
+
+.tool-timeline {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.tool-timeline.is-collapsed {
+  grid-template-rows: auto;
+  padding: 10px 12px;
+}
+
+.tool-timeline.is-expanded {
+  max-height: min(360px, 42vh);
+}
+
+.tool-timeline.status-running,
+.tool-timeline.status-failed {
+  border-color: rgba(23, 108, 104, 0.3);
+}
+
+.tool-timeline.status-failed {
+  border-color: rgba(180, 35, 24, 0.24);
+  background: #fff8f6;
+}
+
+.timeline-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: var(--ink);
+  text-align: left;
+}
+
+.timeline-toggle-main,
+.timeline-toggle-meta {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.timeline-toggle-main {
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 900;
+}
+
+.timeline-toggle-main svg {
+  flex: 0 0 auto;
+  color: var(--muted);
+}
+
+.timeline-toggle-meta {
+  flex: 0 0 auto;
+  gap: 8px;
+}
+
+.timeline-count {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.timeline-content {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  min-height: 0;
+  overflow: hidden;
 }
 
 .report-rail {

@@ -41,6 +41,24 @@ function conversationListItem(id: string, title = id) {
   };
 }
 
+function pendingUiMessageStreamResponse(conversationId: string) {
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: "start", messageId: "assistant-1" })}\n\n`));
+      controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: "text-start", id: "text-1" })}\n\n`));
+      controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: "text-delta", id: "text-1", delta: "正在分析。" })}\n\n`));
+    },
+  });
+  return new Response(stream, {
+    status: 200,
+    headers: {
+      "Content-Type": "text/event-stream",
+      "x-conversation-id": conversationId,
+    },
+  });
+}
+
 beforeEach(() => {
   setupDom();
 });
@@ -168,6 +186,42 @@ test("first message activates the conversation id returned by chat response", as
   assert.equal(chatBodies[0]?.conversationId, null);
   assert.equal(window.localStorage.getItem("amazonchat.activeConversationId"), "conversation-from-chat");
   assert.equal(window.location.search, "?conversation=conversation-from-chat");
+});
+
+test("first message refreshes sidebar before the stream finishes", async () => {
+  let conversationListCalls = 0;
+  globalThis.fetch = async (input, init) => {
+    const url = String(input);
+    if (url === "/api/conversations" && (!init?.method || init.method === "GET")) {
+      conversationListCalls += 1;
+      return Response.json(
+        conversationListCalls <= 1
+          ? []
+          : [conversationListItem("conversation-from-stream", "/product-research balloons US")],
+      );
+    }
+    if (url === "/api/artifacts") return Response.json([]);
+    if (url === "/api/chat") {
+      return pendingUiMessageStreamResponse("conversation-from-stream");
+    }
+    return new Response("not found", { status: 404 });
+  };
+
+  const rendered = await renderReact(<AppShell />);
+  cleanup = rendered.cleanup;
+  await wait();
+
+  const textarea = rendered.container.querySelector("textarea");
+  assert.ok(textarea);
+  await input(textarea, "/product-research balloons US");
+  await keyDown(textarea, "Enter");
+  await wait(80);
+
+  assert.equal(window.localStorage.getItem("amazonchat.activeConversationId"), "conversation-from-stream");
+  const sidebarList = rendered.container.querySelector(".conversation-list");
+  assert.ok(sidebarList);
+  assert.equal(conversationListCalls >= 2, true);
+  assert.equal(sidebarList.textContent?.includes("/product-research balloons US"), true);
 });
 
 test("conversation report action is only shown for conversations with artifacts", async () => {

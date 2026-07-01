@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import express from "express";
 import { createUIMessageStream, pipeUIMessageStreamToResponse, type UIMessage } from "ai";
 import { AgentSession } from "../agent-client.js";
-import { appendMessage, createConversation, getConversation, type MessageDto } from "../db/repositories/conversations.js";
+import { appendMessage, createConversation, getConversation, upsertMessage, type MessageDto } from "../db/repositories/conversations.js";
 import { bindArtifactsToRun } from "../db/repositories/artifacts.js";
 import { createRun, createToolEvent, finishRun, finishRunningToolEvents } from "../db/repositories/runs.js";
 import { ingestReports } from "../reports/ingest.js";
@@ -98,6 +98,27 @@ export function bindRunArtifacts(input: { before: Map<string, number>; conversat
     conversationId: input.conversationId,
     runId: input.runId,
   });
+}
+
+export function persistAssistantMessage(input: { messageId: string; conversationId: string; runId: string; content: string }) {
+  const content = input.content.trim();
+  if (!content) return null;
+  return upsertMessage({
+    id: input.messageId,
+    conversationId: input.conversationId,
+    role: "assistant",
+    content,
+    metadata: { runId: input.runId },
+  });
+}
+
+export function appendAssistantEventText(existing: string, next: string): string {
+  const current = existing.trimEnd();
+  const incoming = next.trim();
+  if (!incoming) return current;
+  if (!current) return incoming;
+  if (current.endsWith("\n\n")) return `${current}${incoming}`;
+  return `${current}\n\n${incoming}`;
 }
 
 export function splitAssistantTextForDisplay(text: string): string[] {
@@ -232,8 +253,15 @@ chatRouter.post("/", async (req, res) => {
               textPartId = crypto.randomUUID();
               writer.write({ type: "text-start", id: textPartId });
             }
-            assistantText += message.content;
-            for (const delta of splitAssistantTextForDisplay(message.content)) {
+            const deltaText = assistantText ? appendAssistantEventText(assistantText, message.content).slice(assistantText.length) : message.content;
+            assistantText = appendAssistantEventText(assistantText, message.content);
+            persistAssistantMessage({
+              messageId: assistantMessageId,
+              conversationId: conversation.id,
+              runId: run.id,
+              content: assistantText,
+            });
+            for (const delta of splitAssistantTextForDisplay(deltaText)) {
               writer.write({ type: "text-delta", id: textPartId, delta });
               if (delta.length > 18) await sleep(16);
             }
@@ -329,14 +357,6 @@ chatRouter.post("/", async (req, res) => {
         if (!runFinished) {
           finishRunningToolEvents(run.id, "failed");
           finishRun(run.id, { status: "cancelled" });
-        }
-        if (assistantText.trim()) {
-          appendMessage({
-            conversationId: conversation.id,
-            role: "assistant",
-            content: assistantText.trim(),
-            metadata: { runId: run.id },
-          });
         }
         writer.write({ type: "finish", finishReason: runFinished ? "stop" : "other" });
       }

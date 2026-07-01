@@ -6,9 +6,11 @@ import { shouldShowSettingsLink } from "./chatErrors";
 import { commandMenuOpen, filterWorkflowCommands, workflowCommands, type WorkflowCommand } from "./workflowCommands";
 
 function messageText(message: WorkbenchMessage): string {
-  return message.parts
+  const textParts = message.parts
     .map((part) => (part.type === "text" ? part.text : ""))
-    .join("")
+    .filter((text) => text.length > 0);
+  return textParts
+    .join(message.role === "assistant" ? "\n\n" : "")
     .trim();
 }
 

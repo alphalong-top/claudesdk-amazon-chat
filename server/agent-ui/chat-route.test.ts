@@ -3,10 +3,10 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { createConversation } from "../db/repositories/conversations.js";
+import { createConversation, getConversation } from "../db/repositories/conversations.js";
 import { createRun } from "../db/repositories/runs.js";
 import { runMigrations } from "../db/migrate.js";
-import { bindRunArtifacts, conversationTitleFrom, extractLastUserText, formatAgentRunError, splitAssistantTextForDisplay, toUiMessages, validateWebChatRuntimeConfig } from "./chat-route.js";
+import { appendAssistantEventText, bindRunArtifacts, conversationTitleFrom, extractLastUserText, formatAgentRunError, persistAssistantMessage, splitAssistantTextForDisplay, toUiMessages, validateWebChatRuntimeConfig } from "./chat-route.js";
 
 runMigrations();
 
@@ -126,6 +126,38 @@ test("splitAssistantTextForDisplay creates readable streaming chunks", () => {
   assert.ok(chunks.length > 1);
   assert.equal(chunks.join(""), "第一段内容。 第二段内容需要继续输出。\n\n第三段内容。");
   assert.ok(chunks.every((chunk) => chunk.length <= 96));
+});
+
+test("appendAssistantEventText separates independent assistant events", () => {
+  assert.equal(
+    appendAssistantEventText("我会先确认数据接口。", "下一步开始采集关键词。"),
+    "我会先确认数据接口。\n\n下一步开始采集关键词。",
+  );
+  assert.equal(appendAssistantEventText("", "第一段。"), "第一段。");
+});
+
+test("persistAssistantMessage updates one assistant message for a running chat route", () => {
+  const conversation = createConversation({ title: "Running chat route" });
+  const run = createRun({ conversationId: conversation.id, provider: "codex", model: "gpt-5.5" });
+
+  persistAssistantMessage({
+    messageId: "assistant-chat-route-1",
+    conversationId: conversation.id,
+    runId: run.id,
+    content: "第一段。",
+  });
+  persistAssistantMessage({
+    messageId: "assistant-chat-route-1",
+    conversationId: conversation.id,
+    runId: run.id,
+    content: "第一段。\n\n第二段。",
+  });
+
+  const detail = getConversation(conversation.id);
+  assert.equal(detail?.messages.length, 1);
+  assert.equal(detail?.messages[0]?.role, "assistant");
+  assert.equal(detail?.messages[0]?.content, "第一段。\n\n第二段。");
+  assert.equal(detail?.messages[0]?.metadata.runId, run.id);
 });
 
 test("bindRunArtifacts attaches newly generated reports to the current conversation and run", () => {

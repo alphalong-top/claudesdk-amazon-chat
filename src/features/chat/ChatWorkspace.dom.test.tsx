@@ -140,3 +140,29 @@ test("shows a compact pending assistant state while waiting for streamed text", 
   assert.equal(rendered.container.textContent?.includes("正在生成回答"), true);
   assert.equal(rendered.container.querySelector(".typing-dots") !== null, true);
 });
+
+test("keeps separate assistant text parts readable", async () => {
+  const rendered = await renderReact(
+    <ChatWorkspace
+      messages={[
+        {
+          id: "assistant-1",
+          role: "assistant",
+          parts: [
+            { type: "text", text: "我会先确认数据接口。" },
+            { type: "text", text: "下一步开始采集关键词。" },
+          ],
+        },
+      ]}
+      status="ready"
+      onSend={() => undefined}
+      onStop={() => undefined}
+    />,
+  );
+  cleanup = rendered.cleanup;
+
+  const paragraphs = Array.from(rendered.container.querySelectorAll(".chat-message.assistant .message-body p"));
+  assert.equal(paragraphs.length, 2);
+  assert.equal(paragraphs[0]?.textContent, "我会先确认数据接口。");
+  assert.equal(paragraphs[1]?.textContent, "下一步开始采集关键词。");
+});

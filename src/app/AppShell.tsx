@@ -115,6 +115,7 @@ export function AppShell() {
           if (conversationId) {
             activateConversation(conversationId);
             replaceWorkbenchLocation(currentLocationState(conversationId));
+            refreshConversations().catch(() => undefined);
           }
           return response;
         },
@@ -126,7 +127,7 @@ export function AppShell() {
           },
         }),
       }),
-    [activateConversation, currentLocationState],
+    [activateConversation, currentLocationState, refreshConversations],
   );
 
   const chat = useChat<WorkbenchMessage>({

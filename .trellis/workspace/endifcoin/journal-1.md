@@ -108,3 +108,38 @@ Separated web-agent consultation from report execution, prevented browser replie
 ### Next Steps
 
 - None - task complete
+
+
+## Session 4: Web workflow runner recovery
+
+**Date**: 2026-07-01
+**Task**: Web workflow runner recovery
+**Branch**: `dev/amazonchat-workbench-rebuild`
+
+### Summary
+
+Initialized Trellis workflow, routed keyword research through a backend runner, restored running run state after refresh, isolated browser Codex SDK sessions into generated AmazonChat workspaces, added cancellation late-finish protection, verified and deployed.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `d5a5394` | (see git log) |
+| `9337ed1` | (see git log) |
+| `3f90900` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete

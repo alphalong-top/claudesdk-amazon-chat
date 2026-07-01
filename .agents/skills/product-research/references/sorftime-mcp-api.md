@@ -312,17 +312,18 @@ curl -s -X POST "https://mcp.sorftime.com?key={MCP_KEY}" \
 
 ---
 
-### 3.4 关键词延伸词 (keyword_related_words)
+### 3.4 关键词延伸词 (keyword_extends)
 **调用消耗**: 1
 
 **用途**: 查询关键词的延伸词，用于发现长尾词
 
+**product-research 脚本契约**: `api_client.py` 调用 `keyword_extends`，参数为 `keywordSupportSite` 和 `keyword`。不要在当前 product-research 封装中使用其他关键词延伸工具名或参数名。
+
 **参数**:
 | 参数 | 类型 | 必填 | 说明 |
 |------|------|------|------|
-|amzSite | string | 是 | 亚马逊站点 |
-| searchKeyword | string | 是 | 查询的关键词 |
-| page | int | 否 | 页码索引，默认第1页 |
+| keywordSupportSite | string | 是 | 亚马逊站点 |
+| keyword | string | 是 | 查询的关键词 |
 
 ---
 

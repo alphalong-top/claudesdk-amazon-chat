@@ -163,7 +163,8 @@ python scripts/render_dashboard.py data.json --check
   - **正确的类目搜索 MCP 工具，参数名是 categoryName**
 - `search_categories_broadly` 参数（蓝海发现）：`{"amzSite": "US", "top3Product_sales_share": 0.4}`
 - `potential_product` 参数（潜力产品）：`{"amzSite": "US", "monthlySales_min": 500}`
-- `keyword_extends` 参数（延伸词）：`{"amzSite": "US", "keyword": "bluetooth speaker"}`
+- `keyword_extends` 参数（延伸词）：`{"keywordSupportSite": "US", "keyword": "bluetooth speaker"}`
+  - **product-research 脚本封装固定使用 `keyword_extends`。**
 - `category_report` 参数：`{"amzSite": "US", "nodeId": "7073956011"}`
   - **nodeId 是字符串类型**
 
@@ -633,7 +634,8 @@ python "D:\amazon-mcp\.agents\skills\product-research\scripts\render_dashboard.p
 | 类目搜索 | `category_name_search` | `amzSite`, `categoryName` |
 | 类目报告 | `category_report` | `amzSite`, `nodeId` |
 | 类目趋势 | `category_trend` | `amzSite`, `nodeId`, `trendIndex` |
-| 关键词详情 | `keyword_detail` | `amzSite`, `keyword` |
+| 关键词详情 | `keyword_detail` | `keywordSupportSite`, `keyword` |
+| 关键词延伸词 | `keyword_extends` | `keywordSupportSite`, `keyword` |
 | 产品详情 | `product_detail` | `amzSite`, `asin` |
 | 产品评论 | `product_reviews` | `amzSite`, `asin`, `reviewType` |
 

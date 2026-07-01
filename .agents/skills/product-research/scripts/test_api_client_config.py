@@ -139,6 +139,18 @@ class SorftimeConfigTests(unittest.TestCase):
             ],
         )
 
+    def test_product_research_docs_do_not_conflict_with_keyword_extends_client(self):
+        skill_root = Path(__file__).resolve().parents[1]
+        docs = [
+            skill_root / "SKILL.md",
+            skill_root / "references" / "sorftime-mcp-api.md",
+        ]
+
+        for doc in docs:
+            text = doc.read_text(encoding="utf-8")
+            self.assertIn("keyword_extends", text)
+            self.assertNotIn("keyword_related_words", text)
+
     def test_potential_product_normalizes_legacy_monthly_sales_filters(self):
         client = SorftimeClient(mcp_key="dummy-key")
         calls = []

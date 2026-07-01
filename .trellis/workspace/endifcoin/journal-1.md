@@ -41,3 +41,36 @@ Implemented durable streaming assistant message persistence, prompt sidebar refr
 ### Next Steps
 
 - None - task complete
+
+
+## Session 2: Make run timeline collapsible
+
+**Date**: 2026-07-01
+**Task**: Make run timeline collapsible
+**Branch**: `dev/amazonchat-workbench-rebuild`
+
+### Summary
+
+Made the right-rail run timeline default to a compact collapsible header, preserved status and event count while collapsed, kept failure details available on expand, and changed right-rail layout so reports use the freed vertical space.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `e142d3a` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete

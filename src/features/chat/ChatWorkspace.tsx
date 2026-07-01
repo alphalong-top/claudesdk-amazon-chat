@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { RunStatusData, WorkbenchMessage } from "../../types/workbench";
@@ -14,8 +14,48 @@ function messageText(message: WorkbenchMessage): string {
     .trim();
 }
 
+function nextVisibleTextLength(currentLength: number, targetLength: number): number {
+  const remaining = targetLength - currentLength;
+  if (remaining <= 0) return targetLength;
+  if (remaining > 480) return Math.min(targetLength, currentLength + 96);
+  if (remaining > 180) return Math.min(targetLength, currentLength + 48);
+  return Math.min(targetLength, currentLength + 24);
+}
+
+function useStreamingDisplayText(text: string, streaming?: boolean): string {
+  const initialLength = streaming ? Math.min(text.length, 96) : text.length;
+  const [visibleLength, setVisibleLength] = useState(initialLength);
+  const previousTextRef = useRef(text);
+
+  useEffect(() => {
+    if (!streaming) {
+      previousTextRef.current = text;
+      setVisibleLength(text.length);
+      return;
+    }
+
+    setVisibleLength((current) => {
+      const previousText = previousTextRef.current;
+      previousTextRef.current = text;
+      if (!text.startsWith(previousText)) return Math.min(text.length, 96);
+      if (current > text.length) return text.length;
+      return current;
+    });
+  }, [streaming, text]);
+
+  useEffect(() => {
+    if (!streaming || visibleLength >= text.length) return;
+    const timer = window.setTimeout(() => {
+      setVisibleLength((current) => nextVisibleTextLength(current, text.length));
+    }, 28);
+    return () => window.clearTimeout(timer);
+  }, [streaming, text.length, visibleLength]);
+
+  return streaming ? text.slice(0, visibleLength) : text;
+}
+
 function ChatMessageView({ message, streaming }: { message: WorkbenchMessage; streaming?: boolean }) {
-  const text = messageText(message);
+  const text = useStreamingDisplayText(messageText(message), streaming && message.role === "assistant");
   if (!text) return null;
 
   return (
@@ -76,7 +116,8 @@ export function ChatWorkspace({
   const [activeCommandIndex, setActiveCommandIndex] = useState(0);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const hasMessages = messages.some((message) => messageText(message));
-  const busy = status === "submitted" || status === "streaming";
+  const streaming = status === "submitted" || status === "streaming";
+  const busy = streaming || runStatus?.status === "running";
   const placeholder = useMemo(() => "输入 / 选择工作流，或直接描述你的调研需求", []);
   const commandSuggestions = useMemo(() => filterWorkflowCommands(input), [input]);
   const showCommandMenu = commandMenuOpen(input) && commandSuggestions.length > 0 && !busy;

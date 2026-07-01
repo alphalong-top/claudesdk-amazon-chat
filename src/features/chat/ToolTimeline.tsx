@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import type { RunStatusData, ToolEventData } from "../../types/workbench";
 import { formatToolEventSummary, toolEventTone } from "../../lib/formatToolEvent";
@@ -13,6 +13,10 @@ export function ToolTimeline({
   const [expanded, setExpanded] = useState(false);
   const status = runStatus?.status || "idle";
   const eventLabel = `${events.length} 个事件`;
+
+  useEffect(() => {
+    if (status === "running" || status === "failed") setExpanded(true);
+  }, [status]);
 
   return (
     <aside className={`tool-timeline ${expanded ? "is-expanded" : "is-collapsed"} status-${status}`}>

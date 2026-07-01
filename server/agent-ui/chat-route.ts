@@ -2,16 +2,35 @@ import crypto from "node:crypto";
 import express from "express";
 import { createUIMessageStream, pipeUIMessageStreamToResponse, type UIMessage } from "ai";
 import { AgentSession } from "../agent-client.js";
-import { appendMessage, createConversation, getConversation, upsertMessage, type MessageDto } from "../db/repositories/conversations.js";
-import { bindArtifactsToRun } from "../db/repositories/artifacts.js";
-import { createRun, createToolEvent, finishRun, finishRunningToolEvents } from "../db/repositories/runs.js";
-import { ingestReports } from "../reports/ingest.js";
-import type { ReportRoot } from "../reports/scan.js";
+import { appendMessage, createConversation, getConversation, type MessageDto } from "../db/repositories/conversations.js";
+import { createRun, createToolEvent, finishRunIfRunning, finishRunningToolEvents } from "../db/repositories/runs.js";
 import { getRuntimeConfigForWebChat, resolveWebChatFallbackOptions, type RuntimeConfig } from "../settings/runtime-config.js";
-import { redactSecretText } from "../security/crypto.js";
-import { validateWorkflowCommandText } from "./command-validation.js";
+import {
+  appendAssistantStreamText,
+  bindRunArtifacts,
+  extractAgentErrorDetail,
+  formatAgentRunError,
+  isRecord,
+  persistAssistantMessage,
+  reportSnapshot,
+  sleep,
+  splitAssistantTextForDisplay,
+} from "./chat-run-helpers.js";
+import { parseKeywordResearchCommandText, validateWorkflowCommandText } from "./command-validation.js";
 import { agentToolMessageToData } from "./codex-event-adapter.js";
 import type { ArtifactCreatedData, RunStatusData, ToolEventData } from "./events.js";
+import { runKeywordResearchWorkflow } from "./keyword-workflow-runner.js";
+import { syncWebAgentReportsToRepo } from "../agents/web-agent-workspace.js";
+
+export {
+  appendAssistantEventText,
+  appendAssistantStreamText,
+  bindRunArtifacts,
+  formatAgentRunError,
+  persistAssistantMessage,
+  reportSnapshot,
+  splitAssistantTextForDisplay,
+} from "./chat-run-helpers.js";
 
 type ChatDataParts = {
   "run-status": RunStatusData;
@@ -20,12 +39,6 @@ type ChatDataParts = {
 };
 
 type ChatMessage = UIMessage<unknown, ChatDataParts>;
-
-type UnknownRecord = Record<string, unknown>;
-
-function isRecord(value: unknown): value is UnknownRecord {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function extractTextFromMessage(message: unknown): string {
   if (!isRecord(message)) return "";
@@ -77,80 +90,6 @@ export function conversationTitleFrom(text: string): string {
 function getConversationId(payload: unknown): string | null {
   if (!isRecord(payload)) return null;
   return typeof payload.conversationId === "string" ? payload.conversationId : null;
-}
-
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-export function reportSnapshot(roots?: ReportRoot[]): Map<string, number> {
-  return new Map(ingestReports(roots).map((artifact) => [artifact.mainPath, artifact.updatedAt]));
-}
-
-export function bindRunArtifacts(input: { before: Map<string, number>; conversationId: string; runId: string; roots?: ReportRoot[] }) {
-  const after = ingestReports(input.roots);
-  const changedArtifactIds = after
-    .filter((artifact) => !input.before.has(artifact.mainPath))
-    .map((artifact) => artifact.id);
-
-  return bindArtifactsToRun({
-    artifactIds: changedArtifactIds,
-    conversationId: input.conversationId,
-    runId: input.runId,
-  });
-}
-
-export function persistAssistantMessage(input: { messageId: string; conversationId: string; runId: string; content: string }) {
-  const content = input.content.trim();
-  if (!content) return null;
-  return upsertMessage({
-    id: input.messageId,
-    conversationId: input.conversationId,
-    role: "assistant",
-    content,
-    metadata: { runId: input.runId },
-  });
-}
-
-export function appendAssistantEventText(existing: string, next: string): string {
-  const current = existing.trimEnd();
-  const incoming = next.trim();
-  if (!incoming) return current;
-  if (!current) return incoming;
-  if (current.endsWith("\n\n")) return `${current}${incoming}`;
-  return `${current}\n\n${incoming}`;
-}
-
-export function splitAssistantTextForDisplay(text: string): string[] {
-  const chunks: string[] = [];
-  const normalized = text.replace(/\r\n/g, "\n");
-  let index = 0;
-
-  while (index < normalized.length) {
-    const remaining = normalized.slice(index);
-    const matches = [
-      remaining.search(/\n{2,}/),
-      remaining.search(/[。！？.!?]\s+/),
-      remaining.search(/\n/),
-    ].filter((value) => value >= 0 && value <= 96);
-    const size = matches.length ? Math.min(...matches) + 1 : Math.min(72, remaining.length);
-    chunks.push(remaining.slice(0, size));
-    index += size;
-  }
-
-  return chunks.filter(Boolean);
-}
-
-function extractAgentErrorDetail(error: unknown): string {
-  if (error instanceof Error) return redactSecretText(error.message).trim();
-  if (typeof error === "string") return redactSecretText(error).trim();
-  if (isRecord(error) && typeof error.message === "string") return redactSecretText(error.message).trim();
-  return redactSecretText(String(error)).trim();
-}
-
-export function formatAgentRunError(error: unknown): string {
-  const detail = extractAgentErrorDetail(error);
-  return detail ? `Agent run failed\n${detail}` : "Agent run failed";
 }
 
 export function validateWebChatRuntimeConfig(
@@ -219,7 +158,6 @@ chatRouter.post("/", async (req, res) => {
     model: runtimeConfig.model,
   });
   const assistantMessageId = crypto.randomUUID();
-  const session = new AgentSession(runtimeConfig);
   let assistantText = "";
   let textPartId: string | null = null;
   let runFinished = false;
@@ -227,6 +165,88 @@ chatRouter.post("/", async (req, res) => {
 
   res.setHeader("x-conversation-id", conversation.id);
   res.setHeader("x-run-id", run.id);
+
+  const keywordCommand = parseKeywordResearchCommandText(userText);
+  if (keywordCommand) {
+    const stream = createUIMessageStream<ChatMessage>({
+      originalMessages: toUiMessages([...previousMessages, userMessage]),
+      execute: async ({ writer }) => {
+        writer.write({ type: "start", messageId: assistantMessageId });
+        try {
+          const finalStatus = await runKeywordResearchWorkflow({
+            command: keywordCommand,
+            conversationId: conversation.id,
+            run,
+            assistantMessageId,
+            runtimeConfig,
+            artifactsBeforeRun,
+            onEvent: async (event) => {
+              if (event.type === "assistant") {
+                if (!textPartId) {
+                  textPartId = crypto.randomUUID();
+                  writer.write({ type: "text-start", id: textPartId });
+                }
+                for (const delta of splitAssistantTextForDisplay(event.delta)) {
+                  writer.write({ type: "text-delta", id: textPartId, delta });
+                  if (delta.length > 18) await sleep(16);
+                }
+              }
+
+              if (event.type === "tool-event") {
+                writer.write({
+                  type: "data-tool-event",
+                  id: event.data.id,
+                  data: event.data,
+                  transient: false,
+                });
+              }
+
+              if (event.type === "run-status") {
+                writer.write({
+                  type: "data-run-status",
+                  id: run.id,
+                  data: event.data,
+                  transient: event.data.status === "running",
+                });
+              }
+
+              if (event.type === "error") {
+                writer.write({ type: "error", errorText: formatAgentRunError(event.errorText) });
+              }
+            },
+          });
+          runFinished = finalStatus.status === "completed" || finalStatus.status === "failed" || finalStatus.status === "cancelled";
+        } catch (error) {
+          const message = extractAgentErrorDetail(error);
+          finishRunningToolEvents(run.id, "failed");
+          const finishedRun = finishRunIfRunning(run.id, { status: "failed", errorMessage: message });
+          runFinished = true;
+          writer.write({
+            type: "data-run-status",
+            id: run.id,
+            data: {
+              runId: run.id,
+              status: finishedRun.status,
+              provider: runtimeConfig.provider,
+              model: runtimeConfig.model,
+              error: finishedRun.errorMessage || undefined,
+            },
+            transient: false,
+          });
+          writer.write({ type: "error", errorText: formatAgentRunError(message) });
+        } finally {
+          if (textPartId) writer.write({ type: "text-end", id: textPartId });
+          writer.write({ type: "finish", finishReason: runFinished ? "stop" : "other" });
+        }
+      },
+      onError: (error) => formatAgentRunError(error),
+    });
+
+    pipeUIMessageStreamToResponse({ response: res, stream });
+    return;
+  }
+
+  const session = new AgentSession(runtimeConfig);
 
   const stream = createUIMessageStream<ChatMessage>({
     originalMessages: toUiMessages([...previousMessages, userMessage]),
@@ -253,8 +273,9 @@ chatRouter.post("/", async (req, res) => {
               textPartId = crypto.randomUUID();
               writer.write({ type: "text-start", id: textPartId });
             }
-            const deltaText = assistantText ? appendAssistantEventText(assistantText, message.content).slice(assistantText.length) : message.content;
-            assistantText = appendAssistantEventText(assistantText, message.content);
+            const nextAssistantText = appendAssistantStreamText(assistantText, message.content, message.contentMode);
+            const deltaText = nextAssistantText.slice(assistantText.length);
+            assistantText = nextAssistantText;
             persistAssistantMessage({
               messageId: assistantMessageId,
               conversationId: conversation.id,
@@ -284,11 +305,13 @@ chatRouter.post("/", async (req, res) => {
             const status = message.success ? "completed" : "failed";
             finishRunningToolEvents(run.id, message.success ? "done" : "failed");
             const errorDetail = message.success ? undefined : "Agent run failed";
-            const finishedRun = finishRun(run.id, {
+            const finishedRun = finishRunIfRunning(run.id, {
               status,
               errorMessage: errorDetail,
             });
-            if (message.success) {
+            const finalStatus = finishedRun.status;
+            if (finalStatus === "completed") {
+              syncWebAgentReportsToRepo({ workspaceRoot: session.workspaceRoot });
               bindRunArtifacts({
                 before: artifactsBeforeRun,
                 conversationId: conversation.id,
@@ -301,7 +324,7 @@ chatRouter.post("/", async (req, res) => {
               id: run.id,
               data: {
                 runId: run.id,
-                status,
+                status: finalStatus,
                 provider: runtimeConfig.provider,
                 model: runtimeConfig.model,
                 durationMs: message.duration,
@@ -315,17 +338,17 @@ chatRouter.post("/", async (req, res) => {
           if (message.type === "error") {
             finishRunningToolEvents(run.id, "failed");
             const errorDetail = extractAgentErrorDetail(message.error || "unknown agent error");
-            finishRun(run.id, { status: "failed", errorMessage: errorDetail });
+            const finishedRun = finishRunIfRunning(run.id, { status: "failed", errorMessage: errorDetail });
             runFinished = true;
             writer.write({
               type: "data-run-status",
               id: run.id,
               data: {
                 runId: run.id,
-                status: "failed",
+                status: finishedRun.status,
                 provider: runtimeConfig.provider,
                 model: runtimeConfig.model,
-                error: errorDetail,
+                error: finishedRun.errorMessage || undefined,
               },
               transient: false,
             });
@@ -336,17 +359,17 @@ chatRouter.post("/", async (req, res) => {
       } catch (error) {
         const message = extractAgentErrorDetail(error);
         finishRunningToolEvents(run.id, "failed");
-        finishRun(run.id, { status: "failed", errorMessage: message });
+        const finishedRun = finishRunIfRunning(run.id, { status: "failed", errorMessage: message });
         runFinished = true;
         writer.write({
           type: "data-run-status",
           id: run.id,
           data: {
             runId: run.id,
-            status: "failed",
+            status: finishedRun.status,
             provider: runtimeConfig.provider,
             model: runtimeConfig.model,
-            error: message,
+            error: finishedRun.errorMessage || undefined,
           },
           transient: false,
         });
@@ -356,7 +379,7 @@ chatRouter.post("/", async (req, res) => {
         if (textPartId) writer.write({ type: "text-end", id: textPartId });
         if (!runFinished) {
           finishRunningToolEvents(run.id, "failed");
-          finishRun(run.id, { status: "cancelled" });
+          finishRunIfRunning(run.id, { status: "cancelled" });
         }
         writer.write({ type: "finish", finishReason: runFinished ? "stop" : "other" });
       }

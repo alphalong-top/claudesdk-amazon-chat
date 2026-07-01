@@ -8,6 +8,7 @@ import {
   renameConversation,
 } from "../db/repositories/conversations.js";
 import { deleteArtifactsForConversation } from "../db/repositories/artifacts.js";
+import { getLatestRunForConversation, listToolEvents } from "../db/repositories/runs.js";
 
 export const conversationsRouter = express.Router();
 
@@ -22,7 +23,12 @@ conversationsRouter.post("/", (req, res) => {
 conversationsRouter.get("/:id", (req, res) => {
   const conversation = getConversation(req.params.id);
   if (!conversation) return res.status(404).json({ error: "Conversation not found" });
-  res.json(conversation);
+  const latestRun = getLatestRunForConversation(req.params.id);
+  res.json({
+    ...conversation,
+    latestRun,
+    toolEvents: latestRun ? listToolEvents(latestRun.id) : [],
+  });
 });
 
 conversationsRouter.patch("/:id", (req, res) => {

@@ -8,7 +8,12 @@ const WORKFLOW_USAGES = {
   "/product-research": '/product-research "{keyword}" {site}',
 } as const;
 
-type WorkflowCommand = keyof typeof WORKFLOW_USAGES;
+export type WorkflowCommand = keyof typeof WORKFLOW_USAGES;
+
+export interface ParsedWorkflowCommand {
+  command: WorkflowCommand;
+  args: string[];
+}
 
 export interface WorkflowCommandValidationError {
   status: 400;
@@ -103,7 +108,7 @@ function validateCategorySelection(args: string[]): WorkflowCommandValidationErr
   return null;
 }
 
-export function validateWorkflowCommandText(text: string): WorkflowCommandValidationError | null {
+export function parseWorkflowCommandText(text: string): ParsedWorkflowCommand | WorkflowCommandValidationError | null {
   const trimmed = text.trim();
   if (!trimmed.startsWith("/")) return null;
 
@@ -112,7 +117,34 @@ export function validateWorkflowCommandText(text: string): WorkflowCommandValida
 
   if (!(command in WORKFLOW_USAGES)) return unknownCommandError(rawCommand);
 
+  return { command, args };
+}
+
+export function validateWorkflowCommandText(text: string): WorkflowCommandValidationError | null {
+  const parsed = parseWorkflowCommandText(text);
+  if (!parsed || "status" in parsed) return parsed;
+
+  const { command, args } = parsed;
+
   if (command === "/product-research") return validateProductResearch(args);
   if (command === "/category-selection") return validateCategorySelection(args);
   return validateAsinCommand(command, args);
+}
+
+export interface KeywordResearchCommand {
+  command: "/keyword-research";
+  asin: string;
+  site: string;
+}
+
+export function parseKeywordResearchCommandText(text: string): KeywordResearchCommand | null {
+  const parsed = parseWorkflowCommandText(text);
+  if (!parsed || "status" in parsed || parsed.command !== "/keyword-research") return null;
+  if (validateWorkflowCommandText(text)) return null;
+  const [asin, rawSite] = parsed.args;
+  return {
+    command: "/keyword-research",
+    asin: asin.toUpperCase(),
+    site: normalizeSite(rawSite),
+  };
 }

@@ -1,3 +1,5 @@
+import type { RunStatusData, ToolEventData } from "../types/workbench";
+
 export interface ConversationListItem {
   id: string;
   title: string;
@@ -17,6 +19,17 @@ export interface PersistedMessage {
 
 export interface ConversationDetail extends ConversationListItem {
   messages: PersistedMessage[];
+  latestRun?: {
+    id: string;
+    conversationId: string;
+    provider: string;
+    model: string;
+    status: RunStatusData["status"];
+    startedAt: number;
+    finishedAt: number | null;
+    errorMessage: string | null;
+  } | null;
+  toolEvents?: Array<ToolEventData & { conversationId?: string }>;
 }
 
 export async function listConversations(): Promise<ConversationListItem[]> {

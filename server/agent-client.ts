@@ -19,6 +19,10 @@ export class AgentSession implements AgentSessionLike {
     return this.inner.providerSessionId;
   }
 
+  get workspaceRoot() {
+    return this.inner.workspaceRoot;
+  }
+
   sendMessage(content: string) {
     return this.inner.sendMessage(content);
   }

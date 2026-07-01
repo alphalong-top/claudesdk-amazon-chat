@@ -3,6 +3,7 @@ export type AgentProviderName = "codex" | "claude";
 export interface AgentMessage {
   type: "assistant" | "tool_use" | "result" | "error" | "session";
   content?: string;
+  contentMode?: "full" | "delta";
   toolName?: string;
   toolInput?: unknown;
   success?: boolean;
@@ -15,6 +16,7 @@ export interface AgentMessage {
 export interface AgentSessionLike {
   provider: AgentProviderName;
   providerSessionId: string | null;
+  workspaceRoot?: string;
   sendMessage(content: string): void;
   getOutputStream(): AsyncGenerator<AgentMessage>;
   close(): void;

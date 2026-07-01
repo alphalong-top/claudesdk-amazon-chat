@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { afterEach, beforeEach, test } from "node:test";
-import React from "react";
+import React, { act } from "react";
 import { ChatWorkspace } from "./ChatWorkspace";
 import { click, input, keyDown, renderReact, setupDom } from "../../test/domTestUtils";
 
@@ -165,4 +165,36 @@ test("keeps separate assistant text parts readable", async () => {
   assert.equal(paragraphs.length, 2);
   assert.equal(paragraphs[0]?.textContent, "我会先确认数据接口。");
   assert.equal(paragraphs[1]?.textContent, "下一步开始采集关键词。");
+});
+
+test("smooths large streaming assistant chunks before showing the full text", async () => {
+  const longChunk = [
+    "我会先确认当前可用的数据接口和项目内调研脚本，再围绕种子词做关键词扩展。",
+    "如果接口不可用，我会明确区分语言判断和真实市场数据，避免把猜测当成结论。",
+    "中间会优先排除看似相关但用途不同的词，并保留证据链。",
+    "最终结论会整理成报告和可复核的关键词清单。",
+  ].join("");
+  const rendered = await renderReact(
+    <ChatWorkspace
+      messages={[
+        {
+          id: "assistant-1",
+          role: "assistant",
+          parts: [{ type: "text", text: longChunk }],
+        },
+      ]}
+      status="streaming"
+      onSend={() => undefined}
+      onStop={() => undefined}
+    />,
+  );
+  cleanup = rendered.cleanup;
+
+  assert.equal(rendered.container.textContent?.includes("最终结论"), false);
+
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  });
+
+  assert.equal(rendered.container.textContent?.includes("最终结论"), true);
 });

@@ -1,4 +1,5 @@
 import { strict as assert } from "node:assert";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -6,7 +7,7 @@ import { test } from "node:test";
 import { createConversation, getConversation } from "../db/repositories/conversations.js";
 import { createRun } from "../db/repositories/runs.js";
 import { runMigrations } from "../db/migrate.js";
-import { appendAssistantEventText, bindRunArtifacts, conversationTitleFrom, extractLastUserText, formatAgentRunError, persistAssistantMessage, splitAssistantTextForDisplay, toUiMessages, validateWebChatRuntimeConfig } from "./chat-route.js";
+import { appendAssistantEventText, appendAssistantStreamText, bindRunArtifacts, conversationTitleFrom, extractLastUserText, formatAgentRunError, persistAssistantMessage, splitAssistantTextForDisplay, toUiMessages, validateWebChatRuntimeConfig } from "./chat-route.js";
 
 runMigrations();
 
@@ -136,18 +137,30 @@ test("appendAssistantEventText separates independent assistant events", () => {
   assert.equal(appendAssistantEventText("", "第一段。"), "第一段。");
 });
 
+test("appendAssistantStreamText appends deltas without adding paragraph breaks", () => {
+  assert.equal(
+    appendAssistantStreamText("第一段", "继续", "delta"),
+    "第一段继续",
+  );
+  assert.equal(
+    appendAssistantStreamText("第一段。", "第二段。", "full"),
+    "第一段。\n\n第二段。",
+  );
+});
+
 test("persistAssistantMessage updates one assistant message for a running chat route", () => {
   const conversation = createConversation({ title: "Running chat route" });
   const run = createRun({ conversationId: conversation.id, provider: "codex", model: "gpt-5.5" });
+  const messageId = `assistant-chat-route-${crypto.randomUUID()}`;
 
   persistAssistantMessage({
-    messageId: "assistant-chat-route-1",
+    messageId,
     conversationId: conversation.id,
     runId: run.id,
     content: "第一段。",
   });
   persistAssistantMessage({
-    messageId: "assistant-chat-route-1",
+    messageId,
     conversationId: conversation.id,
     runId: run.id,
     content: "第一段。\n\n第二段。",

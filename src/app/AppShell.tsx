@@ -12,6 +12,7 @@ import { ReportWorkspace } from "../features/reports/ReportWorkspace";
 import { SettingsPage } from "../features/settings/SettingsPage";
 import { archiveConversation, deleteConversation, getConversation, listConversations, renameConversation, type ConversationListItem } from "../api/conversations";
 import { listArtifacts, type ArtifactSummary } from "../api/reports";
+import { cancelRun as cancelPersistedRun } from "../api/runs";
 import type { RunStatusData, ToolEventData, WorkbenchMessage } from "../types/workbench";
 import { chooseConversationToRestore, clearActiveConversationId, readActiveConversationId, writeActiveConversationId } from "./activeConversationMemory";
 import { buildWorkbenchUrl, parseWorkbenchLocation, type WorkbenchLocationState } from "./workbenchNavigation";
@@ -22,6 +23,18 @@ function persistedMessagesToUi(messages: Awaited<ReturnType<typeof getConversati
     role: message.role,
     parts: [{ type: "text", text: message.content }],
   }));
+}
+
+function persistedRunToUi(run: Awaited<ReturnType<typeof getConversation>>["latestRun"]): RunStatusData | null {
+  if (!run) return null;
+  return {
+    runId: run.id,
+    status: run.status,
+    provider: run.provider,
+    model: run.model,
+    durationMs: run.finishedAt ? run.finishedAt - run.startedAt : undefined,
+    error: run.errorMessage || undefined,
+  };
 }
 
 export function AppShell() {
@@ -93,6 +106,16 @@ export function AppShell() {
     const timer = window.setTimeout(() => setReportArrivalStamp(0), 3200);
     return () => window.clearTimeout(timer);
   }, [reportArrivalStamp]);
+
+  async function applyConversationDetail(id: string, options: { remember?: boolean; updateUrl?: boolean } = {}) {
+    const detail = await getConversation(id);
+    activateConversation(id, { remember: options.remember !== false });
+    if (options.updateUrl !== false) replaceWorkbenchLocation(currentLocationState(id));
+    setToolEvents(detail.toolEvents || []);
+    setRunStatus(persistedRunToUi(detail.latestRun));
+    chat.setMessages(persistedMessagesToUi(detail.messages));
+    return detail;
+  }
 
   const transport = useMemo(
     () =>
@@ -178,12 +201,7 @@ export function AppShell() {
     setPendingConversationActionId(id);
     setConversationError(null);
     try {
-      const detail = await getConversation(id);
-      activateConversation(id, { remember: options.remember !== false });
-      if (options.updateUrl !== false) replaceWorkbenchLocation(currentLocationState(id));
-      setToolEvents([]);
-      setRunStatus(null);
-      chat.setMessages(persistedMessagesToUi(detail.messages));
+      await applyConversationDetail(id, options);
     } catch {
       setConversationError("会话加载失败，请刷新后重试。");
     } finally {
@@ -201,13 +219,12 @@ export function AppShell() {
       if (!restoreId) return;
       setPendingConversationActionId(restoreId);
       try {
-        const detail = await getConversation(restoreId);
+        const detail = await applyConversationDetail(restoreId, {
+          remember: !initialLocationState.conversationId,
+          updateUrl: !initialLocationState.conversationId,
+        });
         if (cancelled) return;
-        activateConversation(restoreId, { remember: !initialLocationState.conversationId });
         if (initialLocationState.conversationId) replaceWorkbenchLocation({ ...initialLocationState, conversationId: restoreId });
-        setToolEvents([]);
-        setRunStatus(null);
-        chat.setMessages(persistedMessagesToUi(detail.messages));
       } catch {
         if (!cancelled) setConversationError("会话加载失败，请刷新后重试。");
       } finally {
@@ -221,6 +238,32 @@ export function AppShell() {
       cancelled = true;
     };
   }, [refreshReports]);
+
+  useEffect(() => {
+    if (!activeConversationId || runStatus?.status !== "running") return;
+    let cancelled = false;
+    const timer = window.setInterval(() => {
+      const id = activeConversationIdRef.current;
+      if (!id) return;
+      getConversation(id)
+        .then((detail) => {
+          if (cancelled || activeConversationIdRef.current !== id) return;
+          setToolEvents(detail.toolEvents || []);
+          const nextRunStatus = persistedRunToUi(detail.latestRun);
+          setRunStatus(nextRunStatus);
+          chat.setMessages(persistedMessagesToUi(detail.messages));
+          if (nextRunStatus?.status && nextRunStatus.status !== "running") {
+            refreshConversations().catch(() => undefined);
+            refreshReports({ showStatus: true, markArrival: true }).catch(() => undefined);
+          }
+        })
+        .catch(() => undefined);
+    }, 1000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [activeConversationId, refreshConversations, refreshReports, runStatus?.status]);
 
   useEffect(() => {
     function syncFromLocation() {
@@ -352,6 +395,29 @@ export function AppShell() {
     await chat.sendMessage({ text });
   }
 
+  async function stopCurrentRun() {
+    setChatError(null);
+    if (chat.status === "submitted" || chat.status === "streaming") {
+      chat.stop();
+    }
+    if (runStatus?.status !== "running") return;
+
+    try {
+      const result = await cancelPersistedRun(runStatus.runId);
+      setRunStatus(persistedRunToUi(result.run));
+      const currentConversationId = activeConversationIdRef.current;
+      if (currentConversationId) {
+        const detail = await getConversation(currentConversationId);
+        setToolEvents(detail.toolEvents || []);
+        setRunStatus(persistedRunToUi(detail.latestRun));
+        chat.setMessages(persistedMessagesToUi(detail.messages));
+      }
+      await refreshConversations();
+    } catch {
+      setChatError("停止运行失败，请稍后重试。");
+    }
+  }
+
   function openReport(path: string) {
     openReports(path);
   }
@@ -378,7 +444,7 @@ export function AppShell() {
         <button type="button" className="floating-settings-button" aria-label="系统配置" data-tooltip="系统配置" onClick={openSettings}>
           <Settings aria-hidden="true" size={18} strokeWidth={2.2} />
         </button>
-        <ChatWorkspace messages={chat.messages} status={chat.status} error={chatError} runStatus={runStatus} onSend={send} onStop={chat.stop} />
+        <ChatWorkspace messages={chat.messages} status={chat.status} error={chatError} runStatus={runStatus} onSend={send} onStop={stopCurrentRun} />
         <div className="right-rail">
           <ToolTimeline runStatus={runStatus} events={toolEvents} />
           <ReportRail

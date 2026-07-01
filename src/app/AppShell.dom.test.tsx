@@ -158,6 +158,165 @@ test("initial load opens the conversation named in the URL", async () => {
   assert.equal(window.location.search, "?conversation=url-conversation");
 });
 
+test("initial load restores running run status and tool events", async () => {
+  setupDom("http://localhost/?conversation=running-conversation");
+  globalThis.fetch = async (input) => {
+    const url = String(input);
+    if (url === "/api/conversations") return Response.json([conversationListItem("running-conversation", "Running 会话")]);
+    if (url === "/api/artifacts") return Response.json([]);
+    if (url === "/api/conversations/running-conversation") {
+      return Response.json({
+        ...conversationListItem("running-conversation", "Running 会话"),
+        messages: [
+          { id: "user-1", conversationId: "running-conversation", role: "user", content: "/keyword-research B001IV3PR0 US", metadata: {}, createdAt: Date.parse("2026-06-26T10:01:00Z") },
+          { id: "assistant-1", conversationId: "running-conversation", role: "assistant", content: "正在采集关键词数据。", metadata: { runId: "run-1" }, createdAt: Date.parse("2026-06-26T10:02:00Z") },
+        ],
+        latestRun: {
+          id: "run-1",
+          conversationId: "running-conversation",
+          provider: "workflow",
+          model: "keyword-research",
+          status: "running",
+          startedAt: Date.parse("2026-06-26T10:02:00Z"),
+          finishedAt: null,
+          errorMessage: null,
+        },
+        toolEvents: [
+          {
+            id: "tool-1",
+            conversationId: "running-conversation",
+            runId: "run-1",
+            kind: "bash",
+            name: "keyword-research",
+            status: "running",
+            summary: "执行关键词调研工作流",
+            inputPreview: { asin: "B001IV3PR0", site: "US" },
+            startedAt: Date.parse("2026-06-26T10:02:00Z"),
+          },
+        ],
+      });
+    }
+    return new Response("not found", { status: 404 });
+  };
+
+  const rendered = await renderReact(<AppShell />);
+  cleanup = rendered.cleanup;
+  await wait(80);
+
+  assert.equal(rendered.container.textContent?.includes("正在采集关键词数据。"), true);
+  assert.equal(rendered.container.textContent?.includes("运行中"), true);
+  assert.equal(rendered.container.textContent?.includes("执行关键词调研工作流"), true);
+});
+
+test("restored running conversation can cancel the active run", async () => {
+  setupDom("http://localhost/?conversation=running-cancel-conversation");
+  let cancelCalls = 0;
+  let cancelled = false;
+  globalThis.fetch = async (input, init) => {
+    const url = String(input);
+    if (url === "/api/conversations") return Response.json([conversationListItem("running-cancel-conversation", "Running Cancel 会话")]);
+    if (url === "/api/artifacts") return Response.json([]);
+    if (url === "/api/runs/run-cancel/cancel" && init?.method === "POST") {
+      cancelCalls += 1;
+      cancelled = true;
+      return Response.json({
+        signalled: true,
+        run: {
+          id: "run-cancel",
+          conversationId: "running-cancel-conversation",
+          provider: "workflow",
+          model: "keyword-research",
+          status: "cancelled",
+          startedAt: Date.parse("2026-06-26T10:02:00Z"),
+          finishedAt: Date.parse("2026-06-26T10:02:30Z"),
+          errorMessage: "用户已停止本次运行。",
+        },
+      });
+    }
+    if (url === "/api/conversations/running-cancel-conversation") {
+      return Response.json({
+        ...conversationListItem("running-cancel-conversation", "Running Cancel 会话"),
+        messages: [
+          { id: "user-1", conversationId: "running-cancel-conversation", role: "user", content: "/keyword-research B001IV3PR0 US", metadata: {}, createdAt: Date.parse("2026-06-26T10:01:00Z") },
+          { id: "assistant-1", conversationId: "running-cancel-conversation", role: "assistant", content: cancelled ? "用户已停止本次运行。" : "正在采集关键词数据。", metadata: { runId: "run-cancel" }, createdAt: Date.parse("2026-06-26T10:02:00Z") },
+        ],
+        latestRun: {
+          id: "run-cancel",
+          conversationId: "running-cancel-conversation",
+          provider: "workflow",
+          model: "keyword-research",
+          status: cancelled ? "cancelled" : "running",
+          startedAt: Date.parse("2026-06-26T10:02:00Z"),
+          finishedAt: cancelled ? Date.parse("2026-06-26T10:02:30Z") : null,
+          errorMessage: cancelled ? "用户已停止本次运行。" : null,
+        },
+        toolEvents: [],
+      });
+    }
+    return new Response("not found", { status: 404 });
+  };
+
+  const rendered = await renderReact(<AppShell />);
+  cleanup = rendered.cleanup;
+  await wait(80);
+
+  const stopButton = Array.from(rendered.container.querySelectorAll("button"))
+    .find((button) => button.textContent === "停止");
+  assert.ok(stopButton);
+  await click(stopButton);
+  await wait(80);
+
+  assert.equal(cancelCalls, 1);
+  assert.equal(rendered.container.textContent?.includes("cancelled"), true);
+  assert.equal(rendered.container.textContent?.includes("用户已停止本次运行。"), true);
+});
+
+test("restored running conversation polls until terminal status", async () => {
+  setupDom("http://localhost/?conversation=polling-conversation");
+  let detailCalls = 0;
+  let artifactCalls = 0;
+  globalThis.fetch = async (input) => {
+    const url = String(input);
+    if (url === "/api/conversations") return Response.json([conversationListItem("polling-conversation", "Polling 会话")]);
+    if (url === "/api/artifacts") {
+      artifactCalls += 1;
+      return Response.json([]);
+    }
+    if (url === "/api/conversations/polling-conversation") {
+      detailCalls += 1;
+      const completed = detailCalls >= 2;
+      return Response.json({
+        ...conversationListItem("polling-conversation", "Polling 会话"),
+        messages: [
+          { id: "user-1", conversationId: "polling-conversation", role: "user", content: "/keyword-research B001IV3PR0 US", metadata: {}, createdAt: Date.parse("2026-06-26T10:01:00Z") },
+          { id: "assistant-1", conversationId: "polling-conversation", role: "assistant", content: completed ? "关键词报告已生成。" : "正在采集关键词数据。", metadata: { runId: "run-1" }, createdAt: Date.parse("2026-06-26T10:02:00Z") },
+        ],
+        latestRun: {
+          id: "run-1",
+          conversationId: "polling-conversation",
+          provider: "workflow",
+          model: "keyword-research",
+          status: completed ? "completed" : "running",
+          startedAt: Date.parse("2026-06-26T10:02:00Z"),
+          finishedAt: completed ? Date.parse("2026-06-26T10:03:00Z") : null,
+          errorMessage: null,
+        },
+        toolEvents: [],
+      });
+    }
+    return new Response("not found", { status: 404 });
+  };
+
+  const rendered = await renderReact(<AppShell />);
+  cleanup = rendered.cleanup;
+  await wait(1800);
+
+  assert.equal(detailCalls >= 2, true);
+  assert.equal(rendered.container.textContent?.includes("关键词报告已生成。"), true);
+  assert.equal(rendered.container.textContent?.includes("completed"), true);
+  assert.equal(artifactCalls >= 2, true);
+});
+
 test("first message activates the conversation id returned by chat response", async () => {
   const chatBodies: Array<Record<string, unknown>> = [];
   globalThis.fetch = async (input, init) => {

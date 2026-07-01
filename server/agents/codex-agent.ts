@@ -1,19 +1,21 @@
 import { Codex } from "@openai/codex-sdk";
-import path from "path";
 import dotenv from "dotenv";
 import { fileLog } from "../logger.js";
 import { AMAZON_CHAT_SYSTEM_PROMPT } from "./system-prompt.js";
 import type { AgentMessage, AgentSessionLike } from "./types.js";
 import type { RuntimeConfig } from "../settings/runtime-config.js";
 import type { Thread, ThreadEvent, ThreadItem, Usage } from "@openai/codex-sdk";
+import { buildWebAgentEnv, ensureWebAgentWorkspace } from "./web-agent-workspace.js";
 
 dotenv.config();
 
 export class CodexAgentSession implements AgentSessionLike {
   provider = "codex" as const;
   providerSessionId: string | null = null;
+  workspaceRoot: string;
   private codex: Codex;
   private thread: Thread;
+  private normalizer = new CodexEventNormalizer();
   private pending: string[] = [];
   private resolvers: Array<() => void> = [];
   private closed = false;
@@ -27,10 +29,11 @@ export class CodexAgentSession implements AgentSessionLike {
       providerApiKey: process.env.OPENAI_API_KEY || process.env.CODEX_API_KEY,
       sorftimeMcpKey: process.env.SORFTIME_MCP_KEY,
     };
+    this.workspaceRoot = ensureWebAgentWorkspace();
     this.codex = new Codex({
       apiKey: this.runtimeConfig.providerApiKey,
       baseUrl: this.runtimeConfig.baseUrl,
-      env: this.codexEnv(),
+      env: buildWebAgentEnv(this.runtimeConfig, process.env, this.workspaceRoot),
       config: {
         sandbox_workspace_write: { network_access: true },
       },
@@ -38,7 +41,7 @@ export class CodexAgentSession implements AgentSessionLike {
     this.thread = this.codex.startThread({
       model: this.runtimeConfig.model,
       sandboxMode: "workspace-write",
-      workingDirectory: path.resolve(process.cwd()),
+      workingDirectory: this.workspaceRoot,
       skipGitRepoCheck: true,
       networkAccessEnabled: true,
       webSearchMode: "live",
@@ -65,7 +68,7 @@ export class CodexAgentSession implements AgentSessionLike {
         const { events } = await this.thread.runStreamed(this.buildPrompt(content));
         for await (const event of events) {
           if (this.closed) break;
-          for (const message of this.normalizeEvent(event)) {
+          for (const message of this.normalizer.normalizeEvent(event)) {
             if (message.type === "assistant") emittedAssistantText = true;
             if (message.type === "session" && message.sessionId) {
               this.providerSessionId = message.sessionId;
@@ -105,21 +108,42 @@ export class CodexAgentSession implements AgentSessionLike {
     return buildCodexWebAgentPrompt(content);
   }
 
-  private codexEnv(): Record<string, string> {
-    const env: Record<string, string> = {};
-    for (const [key, value] of Object.entries(process.env)) {
-      if (value !== undefined) env[key] = value;
+  private async nextMessage(): Promise<string | null> {
+    while (!this.closed) {
+      const next = this.pending.shift();
+      if (next) return next;
+      await new Promise<void>((resolve) => this.resolvers.push(resolve));
     }
-    if (this.runtimeConfig.providerApiKey) {
-      env.CODEX_API_KEY = this.runtimeConfig.providerApiKey;
-      env.OPENAI_API_KEY = this.runtimeConfig.providerApiKey;
-    }
-    if (this.runtimeConfig.baseUrl) env.OPENAI_BASE_URL = this.runtimeConfig.baseUrl;
-    if (this.runtimeConfig.sorftimeMcpKey) env.SORFTIME_MCP_KEY = this.runtimeConfig.sorftimeMcpKey;
-    return env;
+    return null;
   }
 
-  private normalizeEvent(event: ThreadEvent): AgentMessage[] {
+  private logUsage(usage: Usage | null) {
+    if (!usage) return;
+    fileLog(
+      "Result",
+      "codex usage",
+      "input:",
+      usage.input_tokens,
+      "cached:",
+      usage.cached_input_tokens,
+      "output:",
+      usage.output_tokens,
+      "reasoning:",
+      usage.reasoning_output_tokens,
+    );
+  }
+
+  close() {
+    this.closed = true;
+    for (const resolve of this.resolvers) resolve();
+    this.resolvers = [];
+  }
+}
+
+export class CodexEventNormalizer {
+  private agentMessageTextById = new Map<string, string>();
+
+  normalizeEvent(event: ThreadEvent): AgentMessage[] {
     if (event.type === "thread.started") {
       fileLog("Agent", "Codex thread started:", event.thread_id);
       return [{ type: "session", sessionId: event.thread_id }];
@@ -145,9 +169,11 @@ export class CodexAgentSession implements AgentSessionLike {
   }
 
   private normalizeItem(item: ThreadItem, eventType: "item.started" | "item.updated" | "item.completed"): AgentMessage[] {
-    if (item.type === "agent_message" && eventType === "item.completed") {
-      fileLog("AI", item.text.substring(0, 200));
-      return [{ type: "assistant", content: item.text }];
+    if (item.type === "agent_message" && (eventType === "item.updated" || eventType === "item.completed")) {
+      const result = this.agentMessageDelta(item);
+      if (!result.content) return [];
+      fileLog("AI", result.content.substring(0, 200));
+      return [{ type: "assistant", content: result.content, contentMode: result.mode }];
     }
 
     if (item.type === "command_execution" && eventType === "item.started") {
@@ -193,35 +219,13 @@ export class CodexAgentSession implements AgentSessionLike {
     return [];
   }
 
-  private async nextMessage(): Promise<string | null> {
-    while (!this.closed) {
-      const next = this.pending.shift();
-      if (next) return next;
-      await new Promise<void>((resolve) => this.resolvers.push(resolve));
-    }
-    return null;
-  }
-
-  private logUsage(usage: Usage | null) {
-    if (!usage) return;
-    fileLog(
-      "Result",
-      "codex usage",
-      "input:",
-      usage.input_tokens,
-      "cached:",
-      usage.cached_input_tokens,
-      "output:",
-      usage.output_tokens,
-      "reasoning:",
-      usage.reasoning_output_tokens,
-    );
-  }
-
-  close() {
-    this.closed = true;
-    for (const resolve of this.resolvers) resolve();
-    this.resolvers = [];
+  private agentMessageDelta(item: Extract<ThreadItem, { type: "agent_message" }>): { content: string; mode: "full" | "delta" } {
+    const previous = this.agentMessageTextById.get(item.id) || "";
+    const next = item.text || "";
+    this.agentMessageTextById.set(item.id, next);
+    if (!previous) return { content: next, mode: "full" };
+    if (next.startsWith(previous)) return { content: next.slice(previous.length), mode: "delta" };
+    return { content: next, mode: "full" };
   }
 }
 

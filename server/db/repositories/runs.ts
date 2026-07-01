@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { asc, eq } from "drizzle-orm";
+import { and, asc, desc, eq } from "drizzle-orm";
 import { db } from "../client.js";
 import { runs, toolEvents } from "../schema.js";
 import type { ToolEventData, ToolEventKind } from "../../agent-ui/events.js";
@@ -104,6 +104,11 @@ export function createRun(input: CreateRunInput): RunDto {
   return toRunDto(row);
 }
 
+export function getRun(runId: string): RunDto | null {
+  const row = db.select().from(runs).where(eq(runs.id, runId)).get();
+  return row ? toRunDto(row) : null;
+}
+
 export function finishRun(runId: string, input: FinishRunInput): RunDto {
   db.update(runs)
     .set({
@@ -117,6 +122,43 @@ export function finishRun(runId: string, input: FinishRunInput): RunDto {
   const row = db.select().from(runs).where(eq(runs.id, runId)).get();
   if (!row) throw new Error("Run not found");
   return toRunDto(row);
+}
+
+export function finishRunIfRunning(runId: string, input: FinishRunInput): RunDto {
+  db.update(runs)
+    .set({
+      status: input.status,
+      finishedAt: now(),
+      errorMessage: input.errorMessage,
+    })
+    .where(and(eq(runs.id, runId), eq(runs.status, "running")))
+    .run();
+
+  const row = db.select().from(runs).where(eq(runs.id, runId)).get();
+  if (!row) throw new Error("Run not found");
+  return toRunDto(row);
+}
+
+export function cancelRun(runId: string, errorMessage = "用户已停止本次运行。"): RunDto | null {
+  const run = getRun(runId);
+  if (!run) return null;
+  if (run.status !== "running") return run;
+  finishRunningToolEvents(runId, "failed");
+  return finishRunIfRunning(runId, { status: "cancelled", errorMessage });
+}
+
+export function listRunsForConversation(conversationId: string): RunDto[] {
+  const rows = db
+    .select()
+    .from(runs)
+    .where(eq(runs.conversationId, conversationId))
+    .orderBy(desc(runs.startedAt))
+    .all();
+  return rows.map(toRunDto);
+}
+
+export function getLatestRunForConversation(conversationId: string): RunDto | null {
+  return listRunsForConversation(conversationId)[0] || null;
 }
 
 export function createToolEvent(input: CreateToolEventInput): ToolEventData & { conversationId: string } {

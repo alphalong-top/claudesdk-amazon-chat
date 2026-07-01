@@ -82,7 +82,7 @@ test("run timeline expands to show summary and tool events", async () => {
   assert.equal(rendered.container.textContent?.includes("获取关键词延伸词"), true);
 });
 
-test("failed run remains visible when collapsed and reveals detail after expand", async () => {
+test("failed run auto-expands and reveals detail", async () => {
   const rendered = await renderReact(
     <ToolTimeline
       runStatus={runStatus({ status: "failed", error: "Sorftime authentication failed" })}
@@ -97,10 +97,7 @@ test("failed run remains visible when collapsed and reveals detail after expand"
   assert.ok(toggle);
   assert.equal(timeline.classList.contains("status-failed"), true);
   assert.match(toggle.textContent || "", /failed/);
-  assert.equal(rendered.container.textContent?.includes("Sorftime authentication failed"), false);
-
-  await click(toggle);
-
+  assert.equal(toggle.getAttribute("aria-expanded"), "true");
   assert.equal(rendered.container.textContent?.includes("失败原因"), true);
   assert.equal(rendered.container.textContent?.includes("Sorftime authentication failed"), true);
 });

@@ -7,6 +7,7 @@ import { settingsRouter } from "./routes/settings.js";
 import { conversationsRouter } from "./routes/conversations.js";
 import { chatRouter } from "./agent-ui/chat-route.js";
 import { artifactsRouter } from "./routes/artifacts.js";
+import { runsRouter } from "./routes/runs.js";
 import path from "path";
 import { fileURLToPath } from "url";
 import fs from "fs";
@@ -107,6 +108,7 @@ app.use("/api/settings", settingsRouter);
 app.use("/api/conversations", conversationsRouter);
 app.use("/api/chat", chatRouter);
 app.use("/api/artifacts", artifactsRouter);
+app.use("/api/runs", runsRouter);
 
 app.get("/api/files", (_req, res) => {
   const files = fs.readdirSync(UPLOAD_DIR).map((name) => {

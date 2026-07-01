@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import { validateWorkflowCommandText } from "./command-validation.js";
+import { parseKeywordResearchCommandText, validateWorkflowCommandText } from "./command-validation.js";
 
 test("accepts all supported workflow slash commands with valid parameters", () => {
   assert.equal(validateWorkflowCommandText("/amazon-analyse B000RHMWBQ US"), null);
@@ -13,6 +13,16 @@ test("accepts all supported workflow slash commands with valid parameters", () =
 test("accepts product research and category terms without quotes when site is clear", () => {
   assert.equal(validateWorkflowCommandText("/product-research helium tank for balloons US"), null);
   assert.equal(validateWorkflowCommandText("/category-selection helium tank for balloons US"), null);
+});
+
+test("parses keyword research command for direct workflow runner", () => {
+  assert.deepEqual(parseKeywordResearchCommandText("/keyword-research b001iv3pr0 us"), {
+    command: "/keyword-research",
+    asin: "B001IV3PR0",
+    site: "US",
+  });
+  assert.equal(parseKeywordResearchCommandText("/product-research helium tank US"), null);
+  assert.equal(parseKeywordResearchCommandText("/keyword-research 请输入ASIN US"), null);
 });
 
 test("returns usage when slash command parameters are missing or placeholders are unchanged", () => {

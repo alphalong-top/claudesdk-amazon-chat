@@ -74,3 +74,37 @@ Made the right-rail run timeline default to a compact collapsible header, preser
 ### Next Steps
 
 - None - task complete
+
+
+## Session 3: Gate web agent report execution
+
+**Date**: 2026-07-01
+**Task**: Gate web agent report execution
+**Branch**: `dev/amazonchat-workbench-rebuild`
+
+### Summary
+
+Separated web-agent consultation from report execution, prevented browser replies from exposing Trellis/local development workflow internals, routed keyword consultation away from product-research, and documented the prompt boundary contract.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `0b6ea34` | (see git log) |
+| `095cf3f` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete

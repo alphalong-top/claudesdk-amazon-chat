@@ -102,17 +102,7 @@ export class CodexAgentSession implements AgentSessionLike {
   }
 
   private buildPrompt(content: string): string {
-    return `${AMAZON_CHAT_SYSTEM_PROMPT}
-
-当前运行环境：
-- 默认后端：Codex
-- 工作目录：${path.resolve(process.cwd())}
-- Codex skills 目录：.agents/skills
-- Claude 兼容 skills 目录：.claude/skills
-- Sorftime MCP 配置优先检查：SORFTIME_MCP_KEY、.mcp.json、.codex/config.toml；当前项目只通过 Sorftime MCP 端点访问数据，不使用 Sorftime CLI
-
-用户消息：
-${content}`;
+    return buildCodexWebAgentPrompt(content);
   }
 
   private codexEnv(): Record<string, string> {
@@ -233,4 +223,16 @@ ${content}`;
     for (const resolve of this.resolvers) resolve();
     this.resolvers = [];
   }
+}
+
+export function buildCodexWebAgentPrompt(content: string): string {
+  return `${AMAZON_CHAT_SYSTEM_PROMPT}
+
+当前运行环境：
+- 默认后端：Codex
+- 可用调研 workflow、触发条件和输出目录以系统提示中的 AmazonChat 说明为准
+- Sorftime MCP 凭据由服务端运行时注入；不要向用户展示、打印或索要密钥
+
+用户消息：
+${content}`;
 }

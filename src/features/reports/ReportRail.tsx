@@ -38,57 +38,59 @@ export function ReportRail({
           <button type="button" onClick={onRefresh}>刷新</button>
         </div>
       </div>
-      {directArtifact ? (
-        <button type="button" className={`current-report-card ${arrivalActive ? "arrival-active" : ""}`} title={artifactTitle(directArtifact)} onClick={() => onOpen(directArtifact.mainPath)}>
-          <span>打开本次会话最新报告</span>
-          <strong>{artifactTitle(directArtifact)}</strong>
-          <small title={`${artifactKindLabel(directArtifact)} · ${formatArtifactTime(directArtifact)} · ${directArtifact.mainPath}`}>{artifactKindLabel(directArtifact)} · {formatArtifactTime(directArtifact)}</small>
-          <em>本会话共 {conversationArtifacts.length || 1} 份产物</em>
-        </button>
-      ) : (
-        <div className={`current-report-card current-report-card--status ${currentStatus.tone}`}>
-          <span>{currentStatus.badge}</span>
-          <strong>{currentStatus.title}</strong>
-          <small>{currentStatus.detail}</small>
-          {currentStatus.error ? <em>{currentStatus.error}</em> : null}
-        </div>
-      )}
-      {conversationArtifacts.length > 0 ? (
-        <>
-          <div className="report-list-heading">本会话产物 · {conversationArtifacts.length} 份</div>
-          <div className="conversation-report-list">
-            {conversationArtifacts.map((artifact) => (
-              <button key={artifact.id} type="button" className="conversation-report-row" title={artifactTitle(artifact)} onClick={() => onOpen(artifact.mainPath)}>
+      <div className="report-rail-body">
+        {directArtifact ? (
+          <button type="button" className={`current-report-card ${arrivalActive ? "arrival-active" : ""}`} title={artifactTitle(directArtifact)} onClick={() => onOpen(directArtifact.mainPath)}>
+            <span>打开本次会话最新报告</span>
+            <strong>{artifactTitle(directArtifact)}</strong>
+            <small title={`${artifactKindLabel(directArtifact)} · ${formatArtifactTime(directArtifact)} · ${directArtifact.mainPath}`}>{artifactKindLabel(directArtifact)} · {formatArtifactTime(directArtifact)}</small>
+            <em>本会话共 {conversationArtifacts.length || 1} 份产物</em>
+          </button>
+        ) : (
+          <div className={`current-report-card current-report-card--status ${currentStatus.tone}`}>
+            <span>{currentStatus.badge}</span>
+            <strong>{currentStatus.title}</strong>
+            <small>{currentStatus.detail}</small>
+            {currentStatus.error ? <em>{currentStatus.error}</em> : null}
+          </div>
+        )}
+        {conversationArtifacts.length > 0 ? (
+          <>
+            <div className="report-list-heading">本会话产物 · {conversationArtifacts.length} 份</div>
+            <div className="conversation-report-list">
+              {conversationArtifacts.map((artifact) => (
+                <button key={artifact.id} type="button" className="conversation-report-row" title={artifactTitle(artifact)} onClick={() => onOpen(artifact.mainPath)}>
+                  <span className="report-kind">{artifactKindLabel(artifact).slice(0, 2)}</span>
+                  <span className="report-main">
+                    <span className="report-name">{artifactTitle(artifact)}</span>
+                    <span className="report-group" title={`${artifactKindLabel(artifact)} · ${formatArtifactTime(artifact)} · ${artifact.mainPath}`}>{artifactKindLabel(artifact)} · {formatArtifactTime(artifact)}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </>
+        ) : null}
+        <div className="report-list-heading">{conversationArtifacts.length > 0 ? "最近其他报告" : "最近报告（非本次兜底）"}</div>
+        <div className="report-list">
+          {files.length === 0 ? (
+            <p className="empty-note">分析完成后，报告会自动出现在这里。</p>
+          ) : (
+            orderedFiles.slice(0, 12).map((artifact) => (
+              <button key={artifact.id} type="button" className="report-row" title={artifactTitle(artifact)} onClick={() => onOpen(artifact.mainPath)}>
                 <span className="report-kind">{artifactKindLabel(artifact).slice(0, 2)}</span>
                 <span className="report-main">
                   <span className="report-name">{artifactTitle(artifact)}</span>
-                  <span className="report-group" title={`${artifactKindLabel(artifact)} · ${formatArtifactTime(artifact)} · ${artifact.mainPath}`}>{artifactKindLabel(artifact)} · {formatArtifactTime(artifact)}</span>
+                  <span className="report-group" title={`${artifactKindLabel(artifact)} · ${formatArtifactTime(artifact)} · ${artifactFolderLabel(artifact)} · ${artifact.mainPath}`}>{artifactKindLabel(artifact)} · {formatArtifactTime(artifact)} · {artifactFolderLabel(artifact)}</span>
                 </span>
               </button>
-            ))}
-          </div>
-        </>
-      ) : null}
-      <div className="report-list-heading">{conversationArtifacts.length > 0 ? "最近其他报告" : "最近报告（非本次兜底）"}</div>
-      <div className="report-list">
-        {files.length === 0 ? (
-          <p className="empty-note">分析完成后，报告会自动出现在这里。</p>
-        ) : (
-          orderedFiles.slice(0, 12).map((artifact) => (
-            <button key={artifact.id} type="button" className="report-row" title={artifactTitle(artifact)} onClick={() => onOpen(artifact.mainPath)}>
-              <span className="report-kind">{artifactKindLabel(artifact).slice(0, 2)}</span>
-              <span className="report-main">
-                <span className="report-name">{artifactTitle(artifact)}</span>
-                <span className="report-group" title={`${artifactKindLabel(artifact)} · ${formatArtifactTime(artifact)} · ${artifactFolderLabel(artifact)} · ${artifact.mainPath}`}>{artifactKindLabel(artifact)} · {formatArtifactTime(artifact)} · {artifactFolderLabel(artifact)}</span>
-              </span>
-            </button>
-          ))
-        )}
-      </div>
-      <div className="provenance-note">
-        <span>数据源</span>
-        <span>脚本统计</span>
-        <span>AI 判断</span>
+            ))
+          )}
+        </div>
+        <div className="provenance-note">
+          <span>数据源</span>
+          <span>脚本统计</span>
+          <span>AI 判断</span>
+        </div>
       </div>
     </section>
   );

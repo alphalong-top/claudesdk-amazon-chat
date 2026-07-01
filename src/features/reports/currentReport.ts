@@ -101,6 +101,10 @@ function scoreArtifact(artifact: ArtifactSummary, text: string, pathHints: strin
   return score;
 }
 
+function artifactHasExplicitPathHint(artifact: ArtifactSummary, pathHints: string[]): boolean {
+  return pathHints.some((path) => artifactMatchesPath(artifact, path));
+}
+
 export function selectCurrentReport(
   messages: WorkbenchMessage[],
   artifacts: ArtifactSummary[],
@@ -132,7 +136,7 @@ export function selectCurrentReport(
 
   for (const artifact of orderedArtifacts) {
     const score = scoreArtifact(artifact, text, pathHints);
-    const matched = score >= 120 || pathHints.some((path) => artifactMatchesPath(artifact, path));
+    const matched = artifactHasExplicitPathHint(artifact, pathHints);
     if (score > bestScore || (score === bestScore && compareArtifactsByRunTime(artifact, bestArtifact) < 0)) {
       bestArtifact = artifact;
       bestScore = score;

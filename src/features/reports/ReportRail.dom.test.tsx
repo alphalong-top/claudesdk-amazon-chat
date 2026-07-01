@@ -208,3 +208,33 @@ test("report rail can surface a fresh report arrival state", async () => {
   assert.equal(rendered.container.querySelector(".report-refresh-indicator.is-updated") !== null, true);
   assert.equal(rendered.container.querySelector(".current-report-card.arrival-active") !== null, true);
 });
+
+test("report rail keeps report sections inside one scrollable body", async () => {
+  const current = artifact({ id: "current", conversationId: "conversation-1" });
+  const recent = Array.from({ length: 14 }, (_, index) => artifact({
+    id: `recent-${index}`,
+    title: `recent_keyword_${index}_US_20260626_10${String(index).padStart(2, "0")}00`,
+    mainPath: `product-research-reports/recent_keyword_${index}_US_20260626_10${String(index).padStart(2, "0")}00/report.md`,
+    metadata: { folder: `product-research-reports/recent_keyword_${index}_US_20260626_10${String(index).padStart(2, "0")}00` },
+    updatedAt: Date.parse(`2026-06-26T10:${String(index).padStart(2, "0")}:00Z`),
+  }));
+
+  const rendered = await renderReact(
+    <ReportRail
+      files={[current, ...recent]}
+      current={{ artifact: current, artifacts: [current], matched: true, reason: "conversation" }}
+      runStatus={runStatus({ status: "completed" })}
+      onOpen={() => undefined}
+      onRefresh={() => undefined}
+      refreshStatus="idle"
+    />,
+  );
+  cleanup = rendered.cleanup;
+
+  const body = rendered.container.querySelector(".report-rail-body");
+  assert.ok(body);
+  assert.equal(body.querySelector(".current-report-card") !== null, true);
+  assert.equal(body.querySelector(".conversation-report-list") !== null, true);
+  assert.equal(body.querySelector(".report-list") !== null, true);
+  assert.equal(body.querySelector(".provenance-note") !== null, true);
+});

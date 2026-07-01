@@ -943,6 +943,17 @@ a.secondary-button {
   padding: 14px;
 }
 
+.report-rail {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.report-rail-body {
+  min-height: 0;
+  overflow: auto;
+  padding-right: 2px;
+}
+
 .run-summary {
   display: flex;
   flex-wrap: wrap;
@@ -977,7 +988,6 @@ a.secondary-button {
 .timeline-list,
 .report-list {
   min-height: 0;
-  max-height: calc(100% - 150px);
   overflow: auto;
 }
 
@@ -1105,8 +1115,6 @@ a.secondary-button {
 
 .conversation-report-list {
   margin-bottom: 10px;
-  max-height: 156px;
-  overflow: auto;
 }
 
 .report-row,

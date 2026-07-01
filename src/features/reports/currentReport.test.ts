@@ -77,6 +77,27 @@ test("selectCurrentReport falls back to the newest report when no conversation m
   assert.equal(selected.reason, "latest");
 });
 
+test("selectCurrentReport does not mark title-token matches as current conversation reports", () => {
+  const previous = artifact({
+    id: "previous-conversation-report",
+    title: "helium_tank_for_balloons_US_20260626_101000",
+    mainPath: "product-research-reports/helium_tank_for_balloons_US_20260626_101000/report.md",
+    metadata: { folder: "product-research-reports/helium_tank_for_balloons_US_20260626_101000" },
+    updatedAt: 5000,
+  });
+
+  const selected = selectCurrentReport([
+    user('/product-research "helium tank for balloons" US'),
+  ], [previous], {
+    conversationId: "new-conversation",
+  });
+
+  assert.equal(selected.artifact?.id, "previous-conversation-report");
+  assert.deepEqual(selected.artifacts, []);
+  assert.equal(selected.matched, false);
+  assert.equal(selected.reason, "latest");
+});
+
 test("selectCurrentReport uses workflow run date before database update time for latest fallback", () => {
   const updatedLaterButOlderRun = artifact({
     id: "older-run",

@@ -47,6 +47,13 @@ export async function listArtifacts(): Promise<ArtifactSummary[]> {
   return res.json();
 }
 
+export async function refreshArtifacts(): Promise<ArtifactSummary[]> {
+  const res = await fetch("/api/artifacts/refresh", { method: "POST" });
+  if (!res.ok) throw new Error("Failed to refresh artifacts");
+  const payload = await res.json() as { artifacts: ArtifactSummary[] };
+  return payload.artifacts;
+}
+
 export async function getArtifact(id: string): Promise<ArtifactDetail> {
   const res = await fetch(`/api/artifacts/${id}`);
   if (!res.ok) throw new Error("Failed to load artifact");

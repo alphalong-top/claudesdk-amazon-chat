@@ -81,6 +81,17 @@ test("artifactRunDateLabel includes minutes when the run folder has a timestamp"
   );
 });
 
+test("artifactRunDateLabel prefers the workflow date over artifact index refresh time", () => {
+  assert.equal(
+    artifactRunDateLabel(summary({
+      title: "helium_tank_for_balloons_at_home_US_20260626",
+      mainPath: "product-research-reports/helium_tank_for_balloons_at_home_US_20260626/report.md",
+      updatedAt: Date.parse("2026-07-01T14:59:00Z"),
+    })),
+    "2026-06-26",
+  );
+});
+
 test("compareArtifactsByRunTime orders report packages by workflow date before database update time", () => {
   const newerRunOlderDbUpdate = summary({
     id: "newer-run",

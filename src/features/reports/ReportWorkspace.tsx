@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
-import { getArtifact, listArtifacts, readArtifactFile, type ArtifactDetail, type ArtifactFile, type ArtifactSummary, type EvidenceLink } from "../../api/reports";
+import { getArtifact, listArtifacts, readArtifactFile, refreshArtifacts, type ArtifactDetail, type ArtifactFile, type ArtifactSummary, type EvidenceLink } from "../../api/reports";
 import {
   artifactFileCountLabel,
   artifactFolderName,
@@ -13,7 +13,6 @@ import {
   fileDisplayName,
   filePurpose,
   fileRoleSummary,
-  formatArtifactTime,
   roleCountLabel,
 } from "./artifactPresentation";
 import { evidenceForReportContent, ReportMarkdownViewer } from "./ReportMarkdownViewer";
@@ -322,6 +321,7 @@ export function ReportWorkspace({
   const [sourcePreviewContent, setSourcePreviewContent] = useState("");
   const [sourcePreviewJsonPath, setSourcePreviewJsonPath] = useState<string | null>(null);
   const [artifactSearch, setArtifactSearch] = useState("");
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
   const sortedArtifacts = useMemo(() => [...artifacts].sort(compareArtifactsByRunTime), [artifacts]);
   const filteredArtifacts = useMemo(() => {
     const query = artifactSearch.trim().toLowerCase();
@@ -354,10 +354,22 @@ export function ReportWorkspace({
     }
     return groups;
   }, [filteredArtifacts]);
+  const activeGroupKey = useMemo(() => {
+    const activeArtifact = artifacts.find((artifact) => artifact.id === activeId);
+    return activeArtifact ? activeArtifact.reportKind || activeArtifact.rootDir || activeArtifact.type : null;
+  }, [activeId, artifacts]);
 
   function replaceArtifacts(items: ArtifactSummary[]) {
     setArtifacts(items);
     return [...items].sort(compareArtifactsByRunTime);
+  }
+
+  function handleRefreshArtifacts() {
+    refreshArtifacts().then(replaceArtifacts).catch(() => undefined);
+  }
+
+  function toggleArtifactGroup(key: string) {
+    setCollapsedGroups((current) => ({ ...current, [key]: !current[key] }));
   }
 
   useEffect(() => {
@@ -396,6 +408,14 @@ export function ReportWorkspace({
     if (activeId && filteredArtifacts.some((artifact) => artifact.id === activeId)) return;
     setActiveId(filteredArtifacts[0]?.id || null);
   }, [activeId, artifactSearch, filteredArtifacts]);
+
+  useEffect(() => {
+    if (!activeGroupKey) return;
+    setCollapsedGroups((current) => {
+      if (!current[activeGroupKey]) return current;
+      return { ...current, [activeGroupKey]: false };
+    });
+  }, [activeGroupKey]);
 
   useEffect(() => {
     if (!activeFile || !canRenderInline(activeFile)) {
@@ -471,7 +491,7 @@ export function ReportWorkspace({
         <div className="section-heading">
           <span>调研产物包</span>
           <div className="section-actions">
-            <button type="button" onClick={() => listArtifacts().then(replaceArtifacts)}>刷新</button>
+            <button type="button" onClick={handleRefreshArtifacts}>刷新</button>
           </div>
         </div>
         <label className="artifact-search">
@@ -488,19 +508,27 @@ export function ReportWorkspace({
         <div className="artifact-list">
           {artifactGroups.length === 0 ? (
             <p className="empty-note">没有匹配的报告。</p>
-          ) : artifactGroups.map((group) => (
+          ) : artifactGroups.map((group) => {
+            const isCollapsed = !!collapsedGroups[group.key];
+            return (
             <section
               key={group.key}
-              className={`artifact-kind-group artifact-kind-group--${artifactKindClassName(group.key)}`}
+              className={`artifact-kind-group artifact-kind-group--${artifactKindClassName(group.key)} ${isCollapsed ? "is-collapsed" : ""}`}
               aria-label={group.label}
             >
-              <div className="artifact-kind-group-heading">
+              <button
+                type="button"
+                className="artifact-kind-group-heading"
+                aria-expanded={!isCollapsed}
+                onClick={() => toggleArtifactGroup(group.key)}
+              >
                 <span>{group.label}</span>
-                <small>{group.items.length} 份</small>
-              </div>
+                <small>{isCollapsed ? "展开" : "折叠"} · {group.items.length} 份</small>
+              </button>
+              {isCollapsed ? null : (
               <div className="artifact-kind-group-list">
                 {group.items.map((artifact) => (
-                  <button key={artifact.id} type="button" className={artifact.id === activeId ? "active" : ""} title={artifactTitle(artifact)} onClick={() => setActiveId(artifact.id)}>
+                  <button key={artifact.id} type="button" className={`artifact-card ${artifact.id === activeId ? "active" : ""}`} title={artifactTitle(artifact)} onClick={() => setActiveId(artifact.id)}>
                     <span className="artifact-card-top">
                       <span className="artifact-kind-pill">{artifactKindLabel(artifact)}</span>
                       <span className="artifact-run-date">{artifactRunDateLabel(artifact)}</span>
@@ -511,8 +539,10 @@ export function ReportWorkspace({
                   </button>
                 ))}
               </div>
+              )}
             </section>
-          ))}
+            );
+          })}
         </div>
       </aside>
 
@@ -528,7 +558,7 @@ export function ReportWorkspace({
                     <div className="artifact-meta-row">
                       <span>{roleCounts ? roleCountLabel(roleCounts) : "加载文件中"}</span>
                       <span>{evidenceStatusLabel(detail.evidence.length, hasSourceFiles)}</span>
-                      <span>{formatArtifactTime(detail.artifact)}</span>
+                      <span>{artifactRunDateLabel(detail.artifact)}</span>
                     </div>
                   </div>
                   <div className="artifact-header-actions">

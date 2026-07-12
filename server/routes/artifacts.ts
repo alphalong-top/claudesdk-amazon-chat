@@ -24,7 +24,6 @@ function safePublicPath(publicPath: string): string | null {
 }
 
 artifactsRouter.get("/", (_req, res) => {
-  ingestReports();
   res.json(listArtifacts());
 });
 
@@ -33,7 +32,6 @@ artifactsRouter.post("/refresh", (_req, res) => {
 });
 
 artifactsRouter.get("/:id", (req, res) => {
-  ingestReports();
   const artifact = getArtifact(req.params.id);
   if (!artifact) return res.status(404).json({ error: "Artifact not found" });
   res.json({

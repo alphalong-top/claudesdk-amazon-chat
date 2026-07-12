@@ -99,6 +99,74 @@ persistAssistantMessage({
 
 The correct form updates one durable assistant message during the stream instead of waiting for finalization.
 
+## Scenario: Report Artifact Read APIs Are Side-Effect Free
+
+### 1. Scope / Trigger
+
+- Trigger: routes under `/api/artifacts` expose report artifact lists, details, and files while the artifact index is stored in SQLite and report files live on disk.
+- Risk: if read routes scan report directories and upsert artifacts, opening a historical report mutates `artifacts.updatedAt` and makes a read operation look like report regeneration.
+- Rule: artifact read APIs must not run directory ingestion or update artifact rows.
+
+### 2. Signatures
+
+- Read list: `GET /api/artifacts -> ArtifactDto[]`
+- Read detail: `GET /api/artifacts/:id -> { artifact: ArtifactDto; files: ArtifactFileDto[]; evidence: EvidenceLinkDto[] }`
+- Read file: `GET /api/artifacts/file/* -> file bytes`
+- Explicit refresh: `POST /api/artifacts/refresh -> { artifacts: ArtifactDto[] }`
+- Index ingestion: `ingestReports(roots?: ReportRoot[]): ArtifactDto[]`
+
+### 3. Contracts
+
+- `GET /api/artifacts` returns `listArtifacts()` from SQLite only.
+- `GET /api/artifacts/:id` returns `getArtifact()`, `listArtifactFiles()`, and `listEvidenceLinks()` from SQLite only.
+- `GET /api/artifacts/file/*` reads the requested report file from disk after `safePublicPath()` validation only.
+- `POST /api/artifacts/refresh` is the user- or workflow-triggered boundary that may call `ingestReports()` and upsert artifact rows.
+- Workflow completion code that needs newly generated reports must explicitly ingest/bind artifacts; it must not rely on read routes to discover new files.
+
+### 4. Validation & Error Matrix
+
+- Unknown artifact id on detail route -> `404 { error: "Artifact not found" }`.
+- Unsafe or missing file path -> `404 { error: "File not found" }`.
+- Report directory exists on disk but has not been ingested -> read list/detail do not discover it; explicit refresh or workflow binding must ingest it.
+
+### 5. Good/Base/Bad Cases
+
+- Good: opening report workspace calls `GET /api/artifacts`, returns current DB index, and does not change `artifacts.updatedAt`.
+- Good: clicking the UI "刷新" control calls `POST /api/artifacts/refresh`, scans report roots, and updates the artifact index.
+- Base: no artifacts are indexed; `GET /api/artifacts` returns `[]`.
+- Bad: `GET /api/artifacts` calls `ingestReports()`.
+- Bad: `GET /api/artifacts/:id` calls `ingestReports()` before reading detail.
+
+### 6. Tests Required
+
+- Route test: with a report folder on disk but no indexed artifacts, `GET /api/artifacts` returns `[]`.
+- Route test: `POST /api/artifacts/refresh` ingests the folder and returns the artifact.
+- Route test: after refresh, `GET /api/artifacts/:id` returns detail without changing the artifact `updatedAt`.
+- Frontend DOM test: report workspace refresh button uses `POST /api/artifacts/refresh`, while initial load uses read-only list.
+
+### 7. Wrong vs Correct
+
+#### Wrong
+
+```ts
+artifactsRouter.get("/", (_req, res) => {
+  ingestReports();
+  res.json(listArtifacts());
+});
+```
+
+#### Correct
+
+```ts
+artifactsRouter.get("/", (_req, res) => {
+  res.json(listArtifacts());
+});
+
+artifactsRouter.post("/refresh", (_req, res) => {
+  res.json({ artifacts: ingestReports() });
+});
+```
+
 ## Migrations
 
 (To be filled by the team)

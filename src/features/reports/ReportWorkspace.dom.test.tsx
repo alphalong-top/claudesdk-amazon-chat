@@ -187,6 +187,41 @@ test("report workspace explains artifact packages and can return to chat", async
   assert.equal(closed, true);
 });
 
+test("report workspace shows the workflow run date instead of the artifact index refresh time", async () => {
+  const indexedLaterArtifact = {
+    ...artifact,
+    title: "helium_tank_for_balloons_at_home_US_20260626",
+    mainPath: "product-research-reports/helium_tank_for_balloons_at_home_US_20260626/report.md",
+    metadata: { folder: "product-research-reports/helium_tank_for_balloons_at_home_US_20260626", fileCount: 35 },
+    updatedAt: Date.parse("2026-07-01T14:59:00Z"),
+  };
+
+  globalThis.fetch = async (input) => {
+    const url = String(input);
+    if (url === "/api/artifacts") return Response.json([indexedLaterArtifact]);
+    if (url === "/api/artifacts/artifact-1") {
+      return Response.json({
+        artifact: indexedLaterArtifact,
+        files: [{ ...files[0], path: indexedLaterArtifact.mainPath }],
+        evidence: [],
+      });
+    }
+    if (url.startsWith("/api/artifacts/file/")) return new Response("# 旧报告");
+    return new Response("not found", { status: 404 });
+  };
+
+  const rendered = await renderReact(<ReportWorkspace onClose={() => undefined} />);
+  cleanup = rendered.cleanup;
+
+  await new Promise((resolve) => setTimeout(resolve, 20));
+
+  const header = rendered.container.querySelector(".artifact-header");
+  assert.ok(header);
+  assert.match(header.textContent || "", /2026-06-26/);
+  assert.doesNotMatch(header.textContent || "", /07\/01/);
+  assert.doesNotMatch(header.textContent || "", /22:59/);
+});
+
 test("report workspace lists artifact packages by workflow kind and run date", async () => {
   const artifact20260625 = {
     ...artifact,
@@ -238,7 +273,7 @@ test("report workspace lists artifact packages by workflow kind and run date", a
   assert.match(groups[0].textContent || "", /产品深度调研/);
   assert.match(groups[1].textContent || "", /品类选品/);
 
-  const cards = Array.from(rendered.container.querySelectorAll(".artifact-list button"));
+  const cards = Array.from(rendered.container.querySelectorAll(".artifact-card"));
   assert.equal(cards.length, 3);
   assert.match(cards[0].textContent || "", /2026-06-26/);
   assert.match(cards[0].textContent || "", /37 个文件/);
@@ -246,6 +281,101 @@ test("report workspace lists artifact packages by workflow kind and run date", a
   assert.equal(cards[0].querySelector(".artifact-card-title")?.getAttribute("title"), "helium tank for balloons at home · US");
   assert.match(cards[1].textContent || "", /2026-06-24/);
   assert.match(cards[2].textContent || "", /2026-06-25/);
+});
+
+test("report workspace refresh button explicitly refreshes the artifact index", async () => {
+  const refreshedArtifact = {
+    ...artifact,
+    id: "artifact-refreshed",
+    title: "fresh_report_US_20260701_120000",
+    mainPath: "product-research-reports/fresh_report_US_20260701_120000/report.md",
+    metadata: { folder: "product-research-reports/fresh_report_US_20260701_120000", fileCount: 1 },
+  };
+  const requests: Array<{ url: string; method: string }> = [];
+
+  globalThis.fetch = async (input, init) => {
+    const url = String(input);
+    const method = init?.method || "GET";
+    requests.push({ url, method });
+    if (url === "/api/artifacts" && method === "GET") return Response.json([]);
+    if (url === "/api/artifacts/refresh" && method === "POST") return Response.json({ artifacts: [refreshedArtifact] });
+    if (url === "/api/artifacts/artifact-refreshed") return Response.json({ artifact: refreshedArtifact, files: [{ ...files[0], artifactId: refreshedArtifact.id, path: refreshedArtifact.mainPath }], evidence: [] });
+    if (url.startsWith("/api/artifacts/file/")) return new Response("# Fresh report");
+    return new Response("not found", { status: 404 });
+  };
+
+  const rendered = await renderReact(<ReportWorkspace onClose={() => undefined} />);
+  cleanup = rendered.cleanup;
+  await new Promise((resolve) => setTimeout(resolve, 20));
+
+  const refresh = Array.from(rendered.container.querySelectorAll("button"))
+    .find((button) => button.textContent === "刷新");
+  assert.ok(refresh);
+  await click(refresh);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+
+  assert.ok(requests.some((request) => request.url === "/api/artifacts/refresh" && request.method === "POST"));
+  assert.match(rendered.container.textContent || "", /fresh report · US/);
+});
+
+test("report workspace collapses artifact kind groups and reopens the active group", async () => {
+  const categoryArtifact = {
+    ...artifact,
+    id: "artifact-category",
+    title: "party_balloons_US_20260625",
+    mainPath: "category-reports/party_balloons_US_20260625/report.md",
+    rootDir: "category-reports",
+    reportKind: "category-selection",
+    metadata: { folder: "category-reports/party_balloons_US_20260625", fileCount: 7 },
+  };
+  const productArtifact = {
+    ...artifact,
+    id: "artifact-product",
+    title: "helium_tank_for_balloons_US_20260626_192530",
+    mainPath: "product-research-reports/helium_tank_for_balloons_US_20260626_192530/report.md",
+    metadata: { folder: "product-research-reports/helium_tank_for_balloons_US_20260626_192530", fileCount: 37 },
+  };
+
+  globalThis.fetch = async (input) => {
+    const url = String(input);
+    if (url === "/api/artifacts") return Response.json([categoryArtifact, productArtifact]);
+    if (url === "/api/artifacts/artifact-category") {
+      return Response.json({ artifact: categoryArtifact, files: [{ ...files[0], artifactId: categoryArtifact.id, path: categoryArtifact.mainPath }], evidence: [] });
+    }
+    if (url === "/api/artifacts/artifact-product") {
+      return Response.json({ artifact: productArtifact, files: [{ ...files[0], artifactId: productArtifact.id, path: productArtifact.mainPath }], evidence: [] });
+    }
+    if (url.startsWith("/api/artifacts/file/")) return new Response("# Report");
+    return new Response("not found", { status: 404 });
+  };
+
+  const rendered = await renderReact(<ReportWorkspace onClose={() => undefined} />);
+  cleanup = rendered.cleanup;
+  await new Promise((resolve) => setTimeout(resolve, 20));
+
+  const groupButtons = Array.from(rendered.container.querySelectorAll(".artifact-kind-group-heading"));
+  const productGroup = groupButtons.find((button) => button.textContent?.includes("产品深度调研"));
+  assert.ok(productGroup);
+  assert.equal(productGroup.getAttribute("aria-expanded"), "true");
+
+  await click(productGroup as HTMLButtonElement);
+  assert.equal(productGroup.getAttribute("aria-expanded"), "false");
+  assert.doesNotMatch(productGroup.closest(".artifact-kind-group")?.textContent || "", /helium tank for balloons · US/);
+
+  const categoryCard = Array.from(rendered.container.querySelectorAll(".artifact-card"))
+    .find((button) => button.textContent?.includes("party balloons · US"));
+  assert.ok(categoryCard);
+  await click(categoryCard as HTMLButtonElement);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+
+  await input(rendered.container.querySelector(".artifact-search-input") as HTMLInputElement, "helium");
+  await new Promise((resolve) => setTimeout(resolve, 20));
+
+  const visibleProductGroup = Array.from(rendered.container.querySelectorAll(".artifact-kind-group-heading"))
+    .find((button) => button.textContent?.includes("产品深度调研"));
+  assert.ok(visibleProductGroup);
+  assert.equal(visibleProductGroup.getAttribute("aria-expanded"), "true");
+  assert.match(visibleProductGroup.closest(".artifact-kind-group")?.textContent || "", /helium tank for balloons · US/);
 });
 
 test("report workspace shows artifact package titles without truncating them into ellipses", async () => {

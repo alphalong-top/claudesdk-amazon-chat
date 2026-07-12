@@ -178,3 +178,36 @@ Made artifact reads explicit and read-only, rebuilt chat progress/report layout,
 ### Next Steps
 
 - None - task complete
+
+
+## Session 6: Production build narrowing fix
+
+**Date**: 2026-07-12
+**Task**: Production build narrowing fix
+**Branch**: `dev/amazonchat-workbench-rebuild`
+
+### Summary
+
+Fixed strict server tsconfig narrowing for validated chat execution config and the keyword classifier request-body test before deployment.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `f24b1f9` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete

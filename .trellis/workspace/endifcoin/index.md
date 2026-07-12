@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 5
+- **Total Sessions**: 6
 - **Last Active**: 2026-07-12
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~180 | Active |
+| `journal-1.md` | ~213 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 6 | 2026-07-12 | Production build narrowing fix | `f24b1f9` | `dev/amazonchat-workbench-rebuild` |
 | 5 | 2026-07-12 | Report workbench and GPT-5.6 controls | `14df49d`, `78d36ba`, `c200220` | `dev/amazonchat-workbench-rebuild` |
 | 4 | 2026-07-01 | Web workflow runner recovery | `d5a5394`, `9337ed1`, `3f90900` | `dev/amazonchat-workbench-rebuild` |
 | 3 | 2026-07-01 | Gate web agent report execution | `0b6ea34`, `095cf3f` | `dev/amazonchat-workbench-rebuild` |

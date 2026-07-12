@@ -166,7 +166,7 @@ chatRouter.post("/", async (req, res) => {
 
   const baseRuntimeConfig = getRuntimeConfigForWebChat();
   const executionResult = resolveWebChatExecutionConfig(req.body, baseRuntimeConfig);
-  if (executionResult.error) {
+  if ("error" in executionResult) {
     res.status(400).json({ error: executionResult.error });
     return;
   }

@@ -20,7 +20,7 @@ runMigrations();
 
 test("OpenAI keyword classification forwards the selected reasoning effort", async () => {
   const previousFetch = globalThis.fetch;
-  let requestBody: Record<string, unknown> | null = null;
+  let requestBody: Record<string, unknown> = {};
   globalThis.fetch = async (_input, init) => {
     requestBody = JSON.parse(String(init?.body || "{}")) as Record<string, unknown>;
     return Response.json({

@@ -186,6 +186,86 @@ new Codex({
 
 The correct form keeps agent/tool/skill capability while constraining it to the browser product's business domain.
 
+## Scenario: Browser Model And Reasoning Overrides
+
+### 1. Scope / Trigger
+
+- Trigger: System Settings or the chat composer selects a Codex model/reasoning effort for `/api/chat`.
+- Risk: spreading browser payload data into `RuntimeConfig` can override credentials or Base URL, while failing to persist the effective choice makes recovered run status misleading.
+- Rule: Codex SDK remains the agent runtime. Browser requests may override only validated non-secret execution choices.
+
+### 2. Signatures
+
+- Catalog: `CODEX_MODELS`, `CODEX_REASONING_EFFORTS`, `DEFAULT_CODEX_MODEL`, `DEFAULT_CODEX_REASONING_EFFORT` in `server/settings/defaults.ts`.
+- Runtime: `RuntimeConfig.reasoningEffort?: CodexReasoningEffort`.
+- Request: `POST /api/chat` accepts `execution?: { model?: string; reasoningEffort?: string }`.
+- Resolver: `resolveWebChatExecutionConfig(payload, runtimeConfig)`.
+- SDK boundary: `Codex.startThread({ model, modelReasoningEffort })`.
+- Database: `runs.reasoning_effort` is nullable; `RunDto.reasoningEffort` is `string | null`.
+
+### 3. Contracts
+
+- Database-backed provider configuration and encrypted secrets are resolved before applying request execution choices.
+- A browser execution object may contain only `model` and `reasoningEffort`; unknown fields are rejected.
+- Supported Codex choices come from the backend catalog returned by `GET /api/settings`; the frontend must not maintain an independent model whitelist.
+- The default is `gpt-5.6-terra` with `xhigh`. Unsupported legacy Codex model settings normalize to that default.
+- `max` stays unavailable until the installed Codex SDK publicly supports it and passes an end-to-end run. `Ultra` is delegation, not a reasoning effort.
+- Claude runs do not accept or receive Codex reasoning overrides.
+- Normal Codex threads receive `modelReasoningEffort`; direct OpenAI-compatible workflow judgment receives `reasoning_effort`.
+- Every new run persists the effective model and reasoning effort. Historical and Claude rows may have null reasoning.
+- Chat selector state is transient: changing it affects future requests without rewriting System Settings.
+
+### 4. Validation & Error Matrix
+
+- Unknown Codex model -> `400 Unsupported Codex model`, before conversation/message/run creation.
+- Unknown reasoning value -> `400 Unsupported Codex reasoning effort`, before persistence.
+- Unknown execution field such as `apiKey`, `baseUrl`, or `provider` -> `400 Unsupported execution option`.
+- Execution override while the configured provider is Claude -> `400 Model and reasoning overrides are only supported by Codex`.
+- Missing execution object -> use the database-backed effective defaults.
+- Missing provider/MCP credentials -> existing `428` configuration response; model overrides do not change secret fallback rules.
+
+### 5. Good/Base/Bad Cases
+
+- Good: composer sends `{ execution: { model: "gpt-5.6-luna", reasoningEffort: "low" } }`; the run, Codex thread, status stream, and recovery API agree.
+- Good: settings contain old `gpt-5.5`; the effective Codex runtime and settings response use Terra/xhigh.
+- Base: historical run has `reasoningEffort=null`; recovery shows the recorded model without inventing an effort.
+- Bad: `{ execution: { apiKey: "browser-value" } }` is spread into server runtime config.
+- Bad: UI offers `max` through a cast even though the installed SDK type stops at `xhigh`.
+- Bad: the direct keyword classifier uses the selected model but silently omits `reasoning_effort`.
+
+### 6. Tests Required
+
+- Runtime config: database/env/default precedence and legacy model normalization.
+- Settings route: supported metadata, save/reload, and rejection of unsupported effort.
+- Chat resolver: valid override preserves server credentials/Base URL; unknown or secret-like fields fail.
+- Codex boundary: selected model and effort reach `ThreadOptions` without a type cast.
+- Direct runner: OpenAI-compatible request body contains the selected `reasoning_effort`.
+- Run repository: effective effort round-trips, historical null remains valid.
+- Frontend DOM/transport: selectors render supported options, disable while busy, and the request body carries the selection.
+
+### 7. Wrong vs Correct
+
+#### Wrong
+
+```ts
+const runtimeConfig = { ...getRuntimeConfigForWebChat(), ...req.body.execution };
+codex.startThread({ model: runtimeConfig.model });
+```
+
+#### Correct
+
+```ts
+const result = resolveWebChatExecutionConfig(req.body, getRuntimeConfigForWebChat());
+if (result.error) return res.status(400).json({ error: result.error });
+
+codex.startThread({
+  model: result.runtimeConfig.model,
+  modelReasoningEffort: result.runtimeConfig.reasoningEffort,
+});
+```
+
+The resolver copies only catalog-validated execution fields; credentials and Base URL remain owned by the server runtime.
+
 ## Scenario: Direct Web Workflow Runners
 
 ### 1. Scope / Trigger

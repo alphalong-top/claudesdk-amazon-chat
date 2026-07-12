@@ -4,11 +4,20 @@ import { eq } from "drizzle-orm";
 import { db } from "../db/client.js";
 import { appSettings, secretConfigs } from "../db/schema.js";
 import { decryptSecret, normalizeEncryptionKey } from "../security/crypto.js";
-import type { ProviderName } from "./defaults.js";
+import {
+  DEFAULT_CODEX_MODEL,
+  DEFAULT_CODEX_REASONING_EFFORT,
+  PROVIDER_DEFAULT_MAP,
+  isCodexModel,
+  isCodexReasoningEffort,
+  type CodexReasoningEffort,
+  type ProviderName,
+} from "./defaults.js";
 
 export interface RuntimeConfig {
   provider: ProviderName;
   model: string;
+  reasoningEffort?: CodexReasoningEffort;
   baseUrl?: string;
   providerApiKey?: string;
   sorftimeMcpKey?: string;
@@ -36,10 +45,18 @@ export function resolveRuntimeConfigFromSources(input: RuntimeSourceInput): Runt
   const provider =
     input.dbSettings.provider ||
     (allowEnvProviderFallback && input.env.AGENT_PROVIDER === "claude" ? "claude" : "codex");
-  const model =
+  const configuredModel =
     input.dbSettings.model ||
-    (allowEnvProviderFallback ? (provider === "claude" ? input.env.MODEL : input.env.CODEX_MODEL) : undefined) ||
-    "gpt-5.4";
+    (allowEnvProviderFallback ? (provider === "claude" ? input.env.MODEL : input.env.CODEX_MODEL) : undefined);
+  const model = provider === "codex"
+    ? (isCodexModel(configuredModel) ? configuredModel : DEFAULT_CODEX_MODEL)
+    : (configuredModel || PROVIDER_DEFAULT_MAP.claude.recommendedModels[0]);
+  const configuredReasoningEffort =
+    input.dbSettings.reasoningEffort ||
+    (allowEnvProviderFallback ? input.env.CODEX_REASONING_EFFORT : undefined);
+  const reasoningEffort = provider === "codex"
+    ? (isCodexReasoningEffort(configuredReasoningEffort) ? configuredReasoningEffort : DEFAULT_CODEX_REASONING_EFFORT)
+    : undefined;
   const baseUrl =
     input.dbSettings.baseUrl ||
     (allowEnvProviderFallback ? (provider === "claude" ? input.env.ANTHROPIC_BASE_URL : input.env.OPENAI_BASE_URL) : undefined);
@@ -53,7 +70,7 @@ export function resolveRuntimeConfigFromSources(input: RuntimeSourceInput): Runt
     (allowEnvSorftimeFallback ? input.env.SORFTIME_MCP_KEY : undefined) ||
     (allowLocalSorftimeFallback ? input.localSorftimeMcpKey : undefined);
 
-  return { provider, model, baseUrl, providerApiKey, sorftimeMcpKey };
+  return { provider, model, reasoningEffort, baseUrl, providerApiKey, sorftimeMcpKey };
 }
 
 function enabled(value: string | undefined): boolean {

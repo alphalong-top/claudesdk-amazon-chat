@@ -25,6 +25,7 @@ export const runs = sqliteTable("runs", {
   conversationId: text("conversation_id").notNull().references(() => conversations.id, { onDelete: "cascade" }),
   provider: text("provider").notNull(),
   model: text("model").notNull(),
+  reasoningEffort: text("reasoning_effort"),
   status: text("status", { enum: ["running", "completed", "failed", "cancelled"] }).notNull().default("running"),
   startedAt: integer("started_at", { mode: "timestamp_ms" }).notNull().default(sql`(unixepoch('subsec') * 1000)`),
   finishedAt: integer("finished_at", { mode: "timestamp_ms" }),

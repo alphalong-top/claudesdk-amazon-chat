@@ -50,7 +50,8 @@ AGENT_PROVIDER=codex
 DATABASE_URL=./amazonchat.db
 APP_ENCRYPTION_KEY=replace-with-32-byte-base64-key
 OPENAI_API_KEY=your-openai-api-key
-CODEX_MODEL=gpt-5.4
+CODEX_MODEL=gpt-5.6-terra
+CODEX_REASONING_EFFORT=xhigh
 OPENAI_BASE_URL=https://api.openai.com/v1
 SORFTIME_MCP_KEY=your-sorftime-mcp-key
 # 可选：允许 Web 聊天使用后端 AI/MCP 配置兜底，默认关闭。

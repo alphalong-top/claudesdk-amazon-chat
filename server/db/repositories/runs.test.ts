@@ -21,10 +21,12 @@ test("run and tool events can be created and finished", () => {
   const run = createRun({
     conversationId: conversation.id,
     provider: "codex",
-    model: "gpt-5.4",
+    model: "gpt-5.6-terra",
+    reasoningEffort: "xhigh",
   });
 
   assert.equal(run.status, "running");
+  assert.equal(run.reasoningEffort, "xhigh");
 
   const event = createToolEvent({
     id: crypto.randomUUID(),

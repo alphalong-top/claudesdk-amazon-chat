@@ -9,6 +9,7 @@ import { createRun, getLatestRunForConversation, listToolEvents } from "../db/re
 import { listArtifacts } from "../db/repositories/artifacts.js";
 import { runMigrations } from "../db/migrate.js";
 import {
+  defaultLlmClassifier,
   normalizeKeywordClassification,
   parseKeywordClassificationJson,
   runKeywordResearchWorkflow,
@@ -16,6 +17,41 @@ import {
 } from "./keyword-workflow-runner.js";
 
 runMigrations();
+
+test("OpenAI keyword classification forwards the selected reasoning effort", async () => {
+  const previousFetch = globalThis.fetch;
+  let requestBody: Record<string, unknown> | null = null;
+  globalThis.fetch = async (_input, init) => {
+    requestBody = JSON.parse(String(init?.body || "{}")) as Record<string, unknown>;
+    return Response.json({
+      choices: [{
+        message: {
+          content: JSON.stringify({
+            NEGATIVE: [], BRAND: [], MATERIAL: [], SCENARIO: [],
+            ATTRIBUTE: [], FUNCTION: [], CORE: ["helium tank"], OTHER: [],
+          }),
+        },
+      }],
+    });
+  };
+
+  try {
+    await defaultLlmClassifier({
+      prompt: "classify",
+      runtimeConfig: {
+        provider: "codex",
+        model: "gpt-5.6-terra",
+        reasoningEffort: "xhigh",
+        providerApiKey: "test-key",
+      },
+      redact: (value) => value,
+    });
+    assert.equal(requestBody?.model, "gpt-5.6-terra");
+    assert.equal(requestBody?.reasoning_effort, "xhigh");
+  } finally {
+    globalThis.fetch = previousFetch;
+  }
+});
 
 test("parses and validates strict keyword classification JSON", () => {
   const parsed = parseKeywordClassificationJson(`\`\`\`json

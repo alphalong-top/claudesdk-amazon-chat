@@ -23,7 +23,7 @@
     "@anthropic-ai/sdk": "^0.98.0",
     "@assistant-ui/react": "^0.14.24",
     "@assistant-ui/react-ai-sdk": "^1.3.38",
-    "@openai/codex-sdk": "^0.142.5",
+    "@openai/codex-sdk": "^0.144.1",
     "@tanstack/react-table": "^8.21.3",
     "ai": "^6.0.209",
     "better-sqlite3": "^12.11.1",

@@ -21,6 +21,7 @@ import { agentToolMessageToData } from "./codex-event-adapter.js";
 import type { ArtifactCreatedData, RunStatusData, ToolEventData } from "./events.js";
 import { runKeywordResearchWorkflow } from "./keyword-workflow-runner.js";
 import { syncWebAgentReportsToRepo } from "../agents/web-agent-workspace.js";
+import { isCodexModel, isCodexReasoningEffort } from "../settings/defaults.js";
 
 export {
   appendAssistantEventText,
@@ -92,6 +93,35 @@ function getConversationId(payload: unknown): string | null {
   return typeof payload.conversationId === "string" ? payload.conversationId : null;
 }
 
+export function resolveWebChatExecutionConfig(
+  payload: unknown,
+  runtimeConfig: RuntimeConfig,
+): { runtimeConfig: RuntimeConfig; error?: never } | { runtimeConfig?: never; error: string } {
+  if (!isRecord(payload) || payload.execution === undefined) return { runtimeConfig };
+  if (runtimeConfig.provider !== "codex") {
+    return { error: "Model and reasoning overrides are only supported by Codex" };
+  }
+  if (!isRecord(payload.execution)) return { error: "Invalid execution options" };
+
+  const execution = payload.execution;
+  const unknownFields = Object.keys(execution).filter((key) => !["model", "reasoningEffort"].includes(key));
+  if (unknownFields.length > 0) return { error: "Unsupported execution option" };
+  if (execution.model !== undefined && !isCodexModel(execution.model)) {
+    return { error: "Unsupported Codex model" };
+  }
+  if (execution.reasoningEffort !== undefined && !isCodexReasoningEffort(execution.reasoningEffort)) {
+    return { error: "Unsupported Codex reasoning effort" };
+  }
+
+  return {
+    runtimeConfig: {
+      ...runtimeConfig,
+      model: execution.model || runtimeConfig.model,
+      reasoningEffort: execution.reasoningEffort || runtimeConfig.reasoningEffort,
+    },
+  };
+}
+
 export function validateWebChatRuntimeConfig(
   runtimeConfig: RuntimeConfig,
   options: { allowServerConfigFallback?: boolean } = {},
@@ -134,7 +164,13 @@ chatRouter.post("/", async (req, res) => {
     return;
   }
 
-  const runtimeConfig = getRuntimeConfigForWebChat();
+  const baseRuntimeConfig = getRuntimeConfigForWebChat();
+  const executionResult = resolveWebChatExecutionConfig(req.body, baseRuntimeConfig);
+  if (executionResult.error) {
+    res.status(400).json({ error: executionResult.error });
+    return;
+  }
+  const runtimeConfig = executionResult.runtimeConfig;
   const fallbackOptions = resolveWebChatFallbackOptions(process.env);
   const configError = validateWebChatRuntimeConfig(runtimeConfig, {
     allowServerConfigFallback: fallbackOptions.allowEnvProviderFallback || fallbackOptions.allowEnvSorftimeFallback,
@@ -156,6 +192,7 @@ chatRouter.post("/", async (req, res) => {
     conversationId: conversation.id,
     provider: runtimeConfig.provider,
     model: runtimeConfig.model,
+    reasoningEffort: runtimeConfig.reasoningEffort,
   });
   const assistantMessageId = crypto.randomUUID();
   let assistantText = "";
@@ -229,6 +266,7 @@ chatRouter.post("/", async (req, res) => {
               status: finishedRun.status,
               provider: runtimeConfig.provider,
               model: runtimeConfig.model,
+              reasoningEffort: runtimeConfig.reasoningEffort,
               error: finishedRun.errorMessage || undefined,
             },
             transient: false,
@@ -260,6 +298,7 @@ chatRouter.post("/", async (req, res) => {
           status: "running",
           provider: runtimeConfig.provider,
           model: runtimeConfig.model,
+          reasoningEffort: runtimeConfig.reasoningEffort,
         },
         transient: true,
       });
@@ -327,6 +366,7 @@ chatRouter.post("/", async (req, res) => {
                 status: finalStatus,
                 provider: runtimeConfig.provider,
                 model: runtimeConfig.model,
+                reasoningEffort: runtimeConfig.reasoningEffort,
                 durationMs: message.duration,
                 error: finishedRun.errorMessage || undefined,
               },
@@ -348,6 +388,7 @@ chatRouter.post("/", async (req, res) => {
                 status: finishedRun.status,
                 provider: runtimeConfig.provider,
                 model: runtimeConfig.model,
+                reasoningEffort: runtimeConfig.reasoningEffort,
                 error: finishedRun.errorMessage || undefined,
               },
               transient: false,
@@ -369,6 +410,7 @@ chatRouter.post("/", async (req, res) => {
             status: finishedRun.status,
             provider: runtimeConfig.provider,
             model: runtimeConfig.model,
+            reasoningEffort: runtimeConfig.reasoningEffort,
             error: finishedRun.errorMessage || undefined,
           },
           transient: false,

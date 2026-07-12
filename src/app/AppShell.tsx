@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DefaultChatTransport } from "ai";
 import { useChat } from "@ai-sdk/react";
+import { AssistantRuntimeProvider } from "@assistant-ui/react";
+import { useAISDKRuntime } from "@assistant-ui/react-ai-sdk";
 import { Settings } from "lucide-react";
 import { ChatWorkspace } from "../features/chat/ChatWorkspace";
-import { ToolTimeline } from "../features/chat/ToolTimeline";
 import { ConversationSidebar } from "../features/conversations/ConversationSidebar";
 import { deleteConversationLabel } from "../features/conversations/conversationActions";
 import { selectCurrentReport } from "../features/reports/currentReport";
@@ -13,7 +14,8 @@ import { SettingsPage } from "../features/settings/SettingsPage";
 import { archiveConversation, deleteConversation, getConversation, listConversations, renameConversation, type ConversationListItem } from "../api/conversations";
 import { listArtifacts, type ArtifactSummary } from "../api/reports";
 import { cancelRun as cancelPersistedRun } from "../api/runs";
-import type { RunStatusData, ToolEventData, WorkbenchMessage } from "../types/workbench";
+import { getSettings } from "../api/settings";
+import type { ChatExecutionOptions, ChatExecutionSelection, RunStatusData, ToolEventData, WorkbenchMessage } from "../types/workbench";
 import { chooseConversationToRestore, clearActiveConversationId, readActiveConversationId, writeActiveConversationId } from "./activeConversationMemory";
 import { buildWorkbenchUrl, parseWorkbenchLocation, type WorkbenchLocationState } from "./workbenchNavigation";
 
@@ -32,9 +34,27 @@ function persistedRunToUi(run: Awaited<ReturnType<typeof getConversation>>["late
     status: run.status,
     provider: run.provider,
     model: run.model,
+    reasoningEffort: run.reasoningEffort || undefined,
     durationMs: run.finishedAt ? run.finishedAt - run.startedAt : undefined,
     error: run.errorMessage || undefined,
   };
+}
+
+function workbenchMessageText(message: WorkbenchMessage): string {
+  return message.parts
+    .map((part) => (part.type === "text" ? part.text : ""))
+    .join("")
+    .trim();
+}
+
+function lastUserMessageText(messages: WorkbenchMessage[]): string {
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index];
+    if (message.role !== "user") continue;
+    const text = workbenchMessageText(message);
+    if (text) return text;
+  }
+  return "";
 }
 
 export function AppShell() {
@@ -50,6 +70,9 @@ export function AppShell() {
   const [pendingConversationActionId, setPendingConversationActionId] = useState<string | null>(null);
   const [conversationError, setConversationError] = useState<string | null>(null);
   const [chatError, setChatError] = useState<string | null>(null);
+  const [executionOptions, setExecutionOptions] = useState<ChatExecutionOptions | null>(null);
+  const [executionSelection, setExecutionSelection] = useState<ChatExecutionSelection | null>(null);
+  const executionSelectionRef = useRef<ChatExecutionSelection | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(initialLocationState.settingsOpen);
   const [reportWorkspaceOpen, setReportWorkspaceOpen] = useState(initialLocationState.reportWorkspaceOpen);
   const [initialReportPath, setInitialReportPath] = useState<string | null>(initialLocationState.initialReportPath);
@@ -81,6 +104,33 @@ export function AppShell() {
     setConversations(items);
     return items;
   }, []);
+
+  const loadExecutionSettings = useCallback(async () => {
+    const settings = await getSettings();
+    const defaults = settings.defaults.providers.find((item) => item.provider === settings.provider.provider);
+    if (settings.provider.provider !== "codex" || !defaults?.reasoningEfforts?.length) {
+      executionSelectionRef.current = null;
+      setExecutionSelection(null);
+      setExecutionOptions(null);
+      return;
+    }
+
+    const selection = {
+      model: settings.provider.model || defaults.recommendedModels[0],
+      reasoningEffort: settings.provider.reasoningEffort || defaults.defaultReasoningEffort || "xhigh",
+    };
+    executionSelectionRef.current = selection;
+    setExecutionSelection(selection);
+    setExecutionOptions({
+      models: defaults.recommendedModels,
+      reasoningEfforts: defaults.reasoningEfforts,
+    });
+  }, []);
+
+  function changeExecutionSelection(selection: ChatExecutionSelection) {
+    executionSelectionRef.current = selection;
+    setExecutionSelection(selection);
+  }
 
   const refreshReports = useCallback(async (options: { showStatus?: boolean; markArrival?: boolean } = {}) => {
     if (options.showStatus) setReportRefreshStatus("refreshing");
@@ -147,6 +197,7 @@ export function AppShell() {
             ...body,
             messages,
             conversationId: activeConversationIdRef.current,
+            execution: executionSelectionRef.current || undefined,
           },
         }),
       }),
@@ -186,6 +237,7 @@ export function AppShell() {
       setChatError(error.message || "聊天请求失败");
     },
   });
+  const assistantRuntime = useAISDKRuntime(chat, { joinStrategy: "none" });
   const currentReport = useMemo(
     () => selectCurrentReport(chat.messages, reports, { conversationId: activeConversationId, runId: runStatus?.runId }),
     [activeConversationId, chat.messages, reports, runStatus?.runId],
@@ -238,6 +290,10 @@ export function AppShell() {
       cancelled = true;
     };
   }, [refreshReports]);
+
+  useEffect(() => {
+    loadExecutionSettings().catch(() => undefined);
+  }, [loadExecutionSettings]);
 
   useEffect(() => {
     if (!activeConversationId || runStatus?.status !== "running") return;
@@ -395,6 +451,16 @@ export function AppShell() {
     await chat.sendMessage({ text });
   }
 
+  async function retryLastMessage() {
+    if (runStatus?.status === "running") return;
+    const text = lastUserMessageText(chat.messages);
+    if (!text) {
+      setChatError("没有可重试的上一条用户消息。");
+      return;
+    }
+    await send(text);
+  }
+
   async function stopCurrentRun() {
     setChatError(null);
     if (chat.status === "submitted" || chat.status === "streaming") {
@@ -444,9 +510,23 @@ export function AppShell() {
         <button type="button" className="floating-settings-button" aria-label="系统配置" data-tooltip="系统配置" onClick={openSettings}>
           <Settings aria-hidden="true" size={18} strokeWidth={2.2} />
         </button>
-        <ChatWorkspace messages={chat.messages} status={chat.status} error={chatError} runStatus={runStatus} onSend={send} onStop={stopCurrentRun} />
+        <AssistantRuntimeProvider runtime={assistantRuntime}>
+          <ChatWorkspace
+            messages={chat.messages}
+            status={chat.status}
+            error={chatError}
+            runStatus={runStatus}
+            toolEvents={toolEvents}
+            executionOptions={executionOptions}
+            executionSelection={executionSelection}
+            onExecutionChange={changeExecutionSelection}
+            onSend={send}
+            onStop={stopCurrentRun}
+            onRetry={retryLastMessage}
+            assistantUiRuntime
+          />
+        </AssistantRuntimeProvider>
         <div className="right-rail">
-          <ToolTimeline runStatus={runStatus} events={toolEvents} />
           <ReportRail
             files={reports}
             current={currentReport}
@@ -466,7 +546,7 @@ export function AppShell() {
       {settingsOpen ? (
         <div className="settings-modal-backdrop" role="presentation" onMouseDown={closeWorkbenchOverlay}>
           <div className="settings-modal" role="dialog" aria-modal="true" aria-label="系统配置" onMouseDown={(event) => event.stopPropagation()}>
-            <SettingsPage onClose={closeWorkbenchOverlay} />
+            <SettingsPage onClose={closeWorkbenchOverlay} onProviderSaved={loadExecutionSettings} />
           </div>
         </div>
       ) : null}

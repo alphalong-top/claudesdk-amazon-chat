@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { createConversation, getConversation } from "../db/repositories/conversations.js";
 import { createRun } from "../db/repositories/runs.js";
 import { runMigrations } from "../db/migrate.js";
-import { appendAssistantEventText, appendAssistantStreamText, bindRunArtifacts, conversationTitleFrom, extractLastUserText, formatAgentRunError, persistAssistantMessage, splitAssistantTextForDisplay, toUiMessages, validateWebChatRuntimeConfig } from "./chat-route.js";
+import { appendAssistantEventText, appendAssistantStreamText, bindRunArtifacts, conversationTitleFrom, extractLastUserText, formatAgentRunError, persistAssistantMessage, resolveWebChatExecutionConfig, splitAssistantTextForDisplay, toUiMessages, validateWebChatRuntimeConfig } from "./chat-route.js";
 
 runMigrations();
 
@@ -31,6 +31,38 @@ test("extractLastUserText supports plain content fallback", () => {
   });
 
   assert.equal(text, "legacy content");
+});
+
+test("chat execution overrides only validated Codex model choices", () => {
+  const baseConfig = {
+    provider: "codex" as const,
+    model: "gpt-5.6-terra",
+    reasoningEffort: "xhigh" as const,
+    providerApiKey: "db-key",
+    baseUrl: "https://db.example/v1",
+  };
+  const result = resolveWebChatExecutionConfig({
+    execution: { model: "gpt-5.6-luna", reasoningEffort: "low" },
+  }, baseConfig);
+
+  assert.equal(result.error, undefined);
+  assert.equal(result.runtimeConfig?.model, "gpt-5.6-luna");
+  assert.equal(result.runtimeConfig?.reasoningEffort, "low");
+  assert.equal(result.runtimeConfig?.providerApiKey, "db-key");
+  assert.equal(result.runtimeConfig?.baseUrl, "https://db.example/v1");
+});
+
+test("chat execution rejects unsupported and secret-like override fields", () => {
+  const baseConfig = { provider: "codex" as const, model: "gpt-5.6-terra", reasoningEffort: "xhigh" as const };
+
+  assert.equal(
+    resolveWebChatExecutionConfig({ execution: { model: "gpt-5.5" } }, baseConfig).error,
+    "Unsupported Codex model",
+  );
+  assert.equal(
+    resolveWebChatExecutionConfig({ execution: { model: "gpt-5.6-sol", apiKey: "browser-key" } }, baseConfig).error,
+    "Unsupported execution option",
+  );
 });
 
 test("conversationTitleFrom keeps the full query text visible", () => {

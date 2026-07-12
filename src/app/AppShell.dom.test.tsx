@@ -10,11 +10,11 @@ function wait(ms = 20) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-function uiMessageStreamResponse(conversationId: string) {
+function uiMessageStreamResponse(conversationId: string, messageId = "assistant-1") {
   const encoder = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({
     start(controller) {
-      controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: "start", messageId: "assistant-1" })}\n\n`));
+      controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: "start", messageId })}\n\n`));
       controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: "text-start", id: "text-1" })}\n\n`));
       controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: "text-delta", id: "text-1", delta: "可以，我会帮你调研。" })}\n\n`));
       controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: "text-end", id: "text-1" })}\n\n`));
@@ -38,6 +38,32 @@ function conversationListItem(id: string, title = id) {
     status: "active",
     createdAt: Date.parse("2026-06-26T10:00:00Z"),
     updatedAt: Date.parse("2026-06-26T10:10:00Z"),
+  };
+}
+
+function codexSettingsPayload() {
+  return {
+    defaults: {
+      providers: [{
+        provider: "codex",
+        label: "Codex / OpenAI",
+        recommendedModels: ["gpt-5.6-terra", "gpt-5.6-sol", "gpt-5.6-luna"],
+        reasoningEfforts: [
+          { value: "low", label: "Low" },
+          { value: "medium", label: "Medium" },
+          { value: "high", label: "High" },
+          { value: "xhigh", label: "Extra high" },
+        ],
+        defaultReasoningEffort: "xhigh",
+      }],
+    },
+    provider: { provider: "codex", model: "gpt-5.6-terra", reasoningEffort: "xhigh" },
+    sorftime: {},
+    runtime: { webChatFallback: { enabled: false, ai: false, mcp: false, description: "" } },
+    secrets: {
+      providerApiKey: { hasSecret: true, preview: "***" },
+      sorftimeMcpKey: { hasSecret: true, preview: "***" },
+    },
   };
 }
 
@@ -127,6 +153,7 @@ test("initial load stays on a blank draft when no remembered conversation exists
   await wait();
 
   assert.equal(rendered.container.textContent?.includes("选择一个工作流开始"), true);
+  assert.equal(rendered.container.querySelector("[data-assistant-ui='thread']") !== null, true);
   assert.equal(rendered.container.textContent?.includes("历史调研"), true);
   assert.equal(loadedHistoricalConversation, false);
   assert.equal(window.localStorage.getItem("amazonchat.activeConversationId"), null);
@@ -206,6 +233,8 @@ test("initial load restores running run status and tool events", async () => {
   assert.equal(rendered.container.textContent?.includes("正在采集关键词数据。"), true);
   assert.equal(rendered.container.textContent?.includes("运行中"), true);
   assert.equal(rendered.container.textContent?.includes("执行关键词调研工作流"), true);
+  assert.equal(rendered.container.querySelector(".agent-activity-panel") !== null, true);
+  assert.equal(rendered.container.querySelector(".tool-timeline"), null);
 });
 
 test("restored running conversation can cancel the active run", async () => {
@@ -267,7 +296,7 @@ test("restored running conversation can cancel the active run", async () => {
   await wait(80);
 
   assert.equal(cancelCalls, 1);
-  assert.equal(rendered.container.textContent?.includes("cancelled"), true);
+  assert.equal(rendered.container.textContent?.includes("就绪"), true);
   assert.equal(rendered.container.textContent?.includes("用户已停止本次运行。"), true);
 });
 
@@ -313,8 +342,60 @@ test("restored running conversation polls until terminal status", async () => {
 
   assert.equal(detailCalls >= 2, true);
   assert.equal(rendered.container.textContent?.includes("关键词报告已生成。"), true);
-  assert.equal(rendered.container.textContent?.includes("completed"), true);
+  assert.equal(rendered.container.textContent?.includes("就绪"), true);
   assert.equal(artifactCalls >= 2, true);
+});
+
+test("failed conversation can retry the last user message", async () => {
+  setupDom("http://localhost/?conversation=failed-retry-conversation");
+  const chatBodies: Array<Record<string, unknown>> = [];
+  globalThis.fetch = async (input, init) => {
+    const url = String(input);
+    if (url === "/api/conversations") return Response.json([conversationListItem("failed-retry-conversation", "Failed Retry 会话")]);
+    if (url === "/api/artifacts") return Response.json([]);
+    if (url === "/api/settings") return Response.json(codexSettingsPayload());
+    if (url === "/api/chat") {
+      chatBodies.push(JSON.parse(String(init?.body || "{}")));
+      return uiMessageStreamResponse("failed-retry-conversation", "assistant-retry-1");
+    }
+    if (url === "/api/conversations/failed-retry-conversation") {
+      return Response.json({
+        ...conversationListItem("failed-retry-conversation", "Failed Retry 会话"),
+        messages: [
+          { id: "user-1", conversationId: "failed-retry-conversation", role: "user", content: "继续分析", metadata: {}, createdAt: Date.parse("2026-06-26T10:01:00Z") },
+          { id: "assistant-1", conversationId: "failed-retry-conversation", role: "assistant", content: "上游流式连接断开。", metadata: { runId: "run-failed" }, createdAt: Date.parse("2026-06-26T10:02:00Z") },
+        ],
+        latestRun: {
+          id: "run-failed",
+          conversationId: "failed-retry-conversation",
+          provider: "codex",
+          model: "gpt-5.5",
+          status: "failed",
+          startedAt: Date.parse("2026-06-26T10:02:00Z"),
+          finishedAt: Date.parse("2026-06-26T10:02:08Z"),
+          errorMessage: "stream disconnected before completion",
+        },
+        toolEvents: [],
+      });
+    }
+    return new Response("not found", { status: 404 });
+  };
+
+  const rendered = await renderReact(<AppShell />);
+  cleanup = rendered.cleanup;
+  await wait(80);
+
+  const retryButton = Array.from(rendered.container.querySelectorAll("button"))
+    .find((button) => button.textContent === "重试");
+  assert.ok(retryButton);
+  await click(retryButton);
+  await wait(80);
+
+  assert.equal(chatBodies.length, 1);
+  assert.equal(chatBodies[0]?.conversationId, "failed-retry-conversation");
+  const messages = chatBodies[0]?.messages as Array<{ role?: string; parts?: Array<{ text?: string }> }>;
+  const lastUser = [...messages].reverse().find((message) => message.role === "user");
+  assert.equal(lastUser?.parts?.[0]?.text, "继续分析");
 });
 
 test("first message activates the conversation id returned by chat response", async () => {
@@ -325,6 +406,7 @@ test("first message activates the conversation id returned by chat response", as
       return Response.json([]);
     }
     if (url === "/api/artifacts") return Response.json([]);
+    if (url === "/api/settings") return Response.json(codexSettingsPayload());
     if (url === "/api/chat") {
       chatBodies.push(JSON.parse(String(init?.body || "{}")));
       return uiMessageStreamResponse("conversation-from-chat");
@@ -343,6 +425,7 @@ test("first message activates the conversation id returned by chat response", as
   await wait(80);
 
   assert.equal(chatBodies[0]?.conversationId, null);
+  assert.deepEqual(chatBodies[0]?.execution, { model: "gpt-5.6-terra", reasoningEffort: "xhigh" });
   assert.equal(window.localStorage.getItem("amazonchat.activeConversationId"), "conversation-from-chat");
   assert.equal(window.location.search, "?conversation=conversation-from-chat");
 });

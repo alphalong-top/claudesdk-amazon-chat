@@ -10,11 +10,14 @@ export interface SettingsPayload {
       label: string;
       defaultBaseUrl?: string;
       recommendedModels: string[];
+      reasoningEfforts?: Array<{ value: string; label: string }>;
+      defaultReasoningEffort?: string;
     }>;
   };
   provider: {
     provider: "codex" | "claude";
     model?: string;
+    reasoningEffort?: string;
     baseUrl?: string;
     enabled?: boolean;
   };
@@ -45,6 +48,7 @@ export async function getSettings(): Promise<SettingsPayload> {
 export async function saveProviderSettings(input: {
   provider: "codex" | "claude";
   model?: string;
+  reasoningEffort?: string;
   baseUrl?: string;
   apiKey?: string;
 }): Promise<SecretPreview> {

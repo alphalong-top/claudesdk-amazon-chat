@@ -39,7 +39,10 @@ export function setupDom(url = "http://localhost/") {
     KeyboardEvent: dom.window.KeyboardEvent,
     MouseEvent: dom.window.MouseEvent,
     navigator: dom.window.navigator,
+    MutationObserver: dom.window.MutationObserver,
     ResizeObserver: dom.window.ResizeObserver || ResizeObserverPolyfill,
+    requestAnimationFrame: dom.window.requestAnimationFrame || ((callback: FrameRequestCallback) => window.setTimeout(() => callback(performance.now()), 16)),
+    cancelAnimationFrame: dom.window.cancelAnimationFrame || ((handle: number) => window.clearTimeout(handle)),
   };
   for (const [key, value] of Object.entries(globals)) {
     Object.defineProperty(globalThis, key, {
@@ -61,6 +64,26 @@ export function setupDom(url = "http://localhost/") {
     writable: true,
     value: globals.ResizeObserver,
   });
+  Object.defineProperty(dom.window, "requestAnimationFrame", {
+    configurable: true,
+    writable: true,
+    value: globals.requestAnimationFrame,
+  });
+  Object.defineProperty(dom.window, "cancelAnimationFrame", {
+    configurable: true,
+    writable: true,
+    value: globals.cancelAnimationFrame,
+  });
+  Object.defineProperty(dom.window.HTMLElement.prototype, "scrollTo", {
+    configurable: true,
+    value(options?: ScrollToOptions | number, y?: number) {
+      if (typeof options === "number") {
+        this.scrollTop = y || 0;
+        return;
+      }
+      this.scrollTop = Number(options?.top || 0);
+    },
+  });
   Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", {
     configurable: true,
     writable: true,
@@ -81,8 +104,14 @@ export async function renderReact(element: React.ReactElement): Promise<RenderRe
     container,
     root,
     cleanup: () => {
+      const activeWindow = window;
       act(() => root.unmount());
       container.remove();
+      activeWindow.close();
+      const handles = (globalThis.process as unknown as { _getActiveHandles?: () => Array<{ constructor?: { name?: string }; unref?: () => void }> })._getActiveHandles?.() || [];
+      for (const handle of handles) {
+        if (handle.constructor?.name === "MessagePort") handle.unref?.();
+      }
     },
   };
 }

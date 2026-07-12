@@ -24,6 +24,7 @@ export interface ConversationDetail extends ConversationListItem {
     conversationId: string;
     provider: string;
     model: string;
+    reasoningEffort: string | null;
     status: RunStatusData["status"];
     startedAt: number;
     finishedAt: number | null;

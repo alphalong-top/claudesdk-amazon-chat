@@ -4,6 +4,7 @@ import { ClaudeAgentSession } from "./claude-agent.js";
 import { CodexAgentSession } from "./codex-agent.js";
 import type { AgentProviderName, AgentRuntimeHealth, AgentSessionLike } from "./types.js";
 import { getRuntimeConfig, type RuntimeConfig } from "../settings/runtime-config.js";
+import { DEFAULT_CODEX_MODEL } from "../settings/defaults.js";
 
 export function getAgentProviderName(): AgentProviderName {
   const raw = (process.env.AGENT_PROVIDER || "codex").toLowerCase();
@@ -32,7 +33,7 @@ export function getAgentRuntimeHealth(): AgentRuntimeHealth {
     provider,
     model: runtimeConfig?.model || (provider === "claude"
       ? process.env.MODEL || "sonnet"
-      : process.env.CODEX_MODEL || "gpt-5.4"),
+      : process.env.CODEX_MODEL || DEFAULT_CODEX_MODEL),
     hasProviderKey: !!runtimeConfig?.providerApiKey || (provider === "claude"
       ? !!process.env.ANTHROPIC_API_KEY
       : !!process.env.OPENAI_API_KEY || !!process.env.CODEX_API_KEY),

@@ -18,6 +18,7 @@ export interface RunStatusData {
   status: "running" | "completed" | "failed" | "cancelled";
   provider: string;
   model: string;
+  reasoningEffort?: string;
   durationMs?: number;
   error?: string;
 }

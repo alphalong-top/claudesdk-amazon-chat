@@ -12,6 +12,7 @@ export interface RunDto {
   conversationId: string;
   provider: string;
   model: string;
+  reasoningEffort: string | null;
   status: RunStatus;
   startedAt: number;
   finishedAt: number | null;
@@ -22,6 +23,7 @@ export interface CreateRunInput {
   conversationId: string;
   provider: string;
   model: string;
+  reasoningEffort?: string;
 }
 
 export interface CreateToolEventInput extends ToolEventData {
@@ -66,6 +68,7 @@ function toRunDto(row: typeof runs.$inferSelect): RunDto {
     conversationId: row.conversationId,
     provider: row.provider,
     model: row.model,
+    reasoningEffort: row.reasoningEffort,
     status: row.status,
     startedAt: toTimestamp(row.startedAt) ?? Date.now(),
     finishedAt: toTimestamp(row.finishedAt),
@@ -95,6 +98,7 @@ export function createRun(input: CreateRunInput): RunDto {
     conversationId: input.conversationId,
     provider: input.provider,
     model: input.model,
+    reasoningEffort: input.reasoningEffort || null,
     status: "running" as const,
     startedAt: now(),
     finishedAt: null,

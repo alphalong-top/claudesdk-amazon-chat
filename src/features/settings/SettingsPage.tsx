@@ -9,10 +9,17 @@ import {
   type SettingsPayload,
 } from "../../api/settings";
 
-export function SettingsPage({ onClose }: { onClose?: () => void }) {
+export function SettingsPage({
+  onClose,
+  onProviderSaved,
+}: {
+  onClose?: () => void;
+  onProviderSaved?: () => Promise<void> | void;
+}) {
   const [settings, setSettings] = useState<SettingsPayload | null>(null);
   const [provider, setProvider] = useState<"codex" | "claude">("codex");
   const [model, setModel] = useState("");
+  const [reasoningEffort, setReasoningEffort] = useState("xhigh");
   const [baseUrl, setBaseUrl] = useState("");
   const [apiKey, setApiKey] = useState("");
   const [mcpKey, setMcpKey] = useState("");
@@ -24,6 +31,7 @@ export function SettingsPage({ onClose }: { onClose?: () => void }) {
       setSettings(payload);
       setProvider(payload.provider.provider || "codex");
       setModel(payload.provider.model || "");
+      setReasoningEffort(payload.provider.reasoningEffort || "xhigh");
       setBaseUrl(payload.provider.baseUrl || "");
       setMcpUrl(payload.sorftime.mcpUrl || "https://mcp.sorftime.com");
     }).catch((error) => setStatus(error instanceof Error ? error.message : String(error)));
@@ -38,16 +46,32 @@ export function SettingsPage({ onClose }: { onClose?: () => void }) {
     const secret = await saveProviderSettings({
       provider,
       model: model || providerDefaults?.recommendedModels[0],
+      reasoningEffort: provider === "codex"
+        ? (reasoningEffort || providerDefaults?.defaultReasoningEffort)
+        : undefined,
       baseUrl: baseUrl || providerDefaults?.defaultBaseUrl,
       apiKey: apiKey || undefined,
     });
     setApiKey("");
     setSettings((previous) => previous ? {
       ...previous,
-      provider: { provider, model, baseUrl },
+      provider: { provider, model, reasoningEffort: provider === "codex" ? reasoningEffort : undefined, baseUrl },
       secrets: { ...previous.secrets, providerApiKey: secret },
     } : previous);
+    try {
+      await onProviderSaved?.();
+    } catch {
+      // The provider save succeeded; the workspace can reload defaults on its next mount.
+    }
     setStatus("AI 配置已保存");
+  }
+
+  function changeProvider(nextProvider: "codex" | "claude") {
+    const defaults = settings?.defaults.providers.find((item) => item.provider === nextProvider);
+    setProvider(nextProvider);
+    setModel(defaults?.recommendedModels[0] || "");
+    setReasoningEffort(defaults?.defaultReasoningEffort || "xhigh");
+    setBaseUrl(defaults?.defaultBaseUrl || "");
   }
 
   async function saveSorftime() {
@@ -123,7 +147,7 @@ export function SettingsPage({ onClose }: { onClose?: () => void }) {
           <div className="section-heading"><span>AI Provider</span></div>
           <label>
             <span>Provider</span>
-            <select value={provider} onChange={(event) => setProvider(event.target.value as "codex" | "claude")}>
+            <select value={provider} onChange={(event) => changeProvider(event.target.value as "codex" | "claude")}>
               {settings?.defaults.providers.map((item) => (
                 <option key={item.provider} value={item.provider}>{item.label}</option>
               ))}
@@ -131,8 +155,26 @@ export function SettingsPage({ onClose }: { onClose?: () => void }) {
           </label>
           <label>
             <span>Model</span>
-            <input value={model} onChange={(event) => setModel(event.target.value)} placeholder={providerDefaults?.recommendedModels[0] || "gpt-5.4"} />
+            {provider === "codex" ? (
+              <select value={model || providerDefaults?.recommendedModels[0] || ""} onChange={(event) => setModel(event.target.value)}>
+                {providerDefaults?.recommendedModels.map((item) => (
+                  <option key={item} value={item}>{item}</option>
+                ))}
+              </select>
+            ) : (
+              <input value={model} onChange={(event) => setModel(event.target.value)} placeholder={providerDefaults?.recommendedModels[0] || "claude-3-5-sonnet-latest"} />
+            )}
           </label>
+          {provider === "codex" ? (
+            <label>
+              <span>Reasoning effort</span>
+              <select value={reasoningEffort} onChange={(event) => setReasoningEffort(event.target.value)}>
+                {providerDefaults?.reasoningEfforts?.map((item) => (
+                  <option key={item.value} value={item.value}>{item.label}</option>
+                ))}
+              </select>
+            </label>
+          ) : null}
           <label>
             <span>Base URL</span>
             <input value={baseUrl} onChange={(event) => setBaseUrl(event.target.value)} placeholder={providerDefaults?.defaultBaseUrl || "默认"} />

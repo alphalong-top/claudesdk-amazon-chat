@@ -4,8 +4,9 @@ import { fileLog } from "../logger.js";
 import { AMAZON_CHAT_SYSTEM_PROMPT } from "./system-prompt.js";
 import type { AgentMessage, AgentSessionLike } from "./types.js";
 import type { RuntimeConfig } from "../settings/runtime-config.js";
-import type { Thread, ThreadEvent, ThreadItem, Usage } from "@openai/codex-sdk";
+import type { Thread, ThreadEvent, ThreadItem, ThreadOptions, Usage } from "@openai/codex-sdk";
 import { buildWebAgentEnv, ensureWebAgentWorkspace } from "./web-agent-workspace.js";
+import { DEFAULT_CODEX_MODEL, DEFAULT_CODEX_REASONING_EFFORT } from "../settings/defaults.js";
 
 dotenv.config();
 
@@ -24,7 +25,8 @@ export class CodexAgentSession implements AgentSessionLike {
   constructor(runtimeConfig?: RuntimeConfig) {
     this.runtimeConfig = runtimeConfig || {
       provider: "codex",
-      model: process.env.CODEX_MODEL || "gpt-5.4",
+      model: process.env.CODEX_MODEL || DEFAULT_CODEX_MODEL,
+      reasoningEffort: DEFAULT_CODEX_REASONING_EFFORT,
       baseUrl: process.env.OPENAI_BASE_URL,
       providerApiKey: process.env.OPENAI_API_KEY || process.env.CODEX_API_KEY,
       sorftimeMcpKey: process.env.SORFTIME_MCP_KEY,
@@ -38,15 +40,7 @@ export class CodexAgentSession implements AgentSessionLike {
         sandbox_workspace_write: { network_access: true },
       },
     });
-    this.thread = this.codex.startThread({
-      model: this.runtimeConfig.model,
-      sandboxMode: "workspace-write",
-      workingDirectory: this.workspaceRoot,
-      skipGitRepoCheck: true,
-      networkAccessEnabled: true,
-      webSearchMode: "live",
-      approvalPolicy: "never",
-    });
+    this.thread = this.codex.startThread(buildCodexThreadOptions(this.runtimeConfig, this.workspaceRoot));
   }
 
   sendMessage(content: string) {
@@ -63,11 +57,17 @@ export class CodexAgentSession implements AgentSessionLike {
       const started = Date.now();
       let usage: Usage | null = null;
       let emittedAssistantText = false;
+      let turnCompleted = false;
+      let lastReconnectNotice: string | null = null;
 
       try {
         const { events } = await this.thread.runStreamed(this.buildPrompt(content));
         for await (const event of events) {
           if (this.closed) break;
+          const reconnectNotice = codexRecoverableTransportNoticeFromEvent(event);
+          if (reconnectNotice) {
+            lastReconnectNotice = reconnectNotice;
+          }
           for (const message of this.normalizer.normalizeEvent(event)) {
             if (message.type === "assistant") emittedAssistantText = true;
             if (message.type === "session" && message.sessionId) {
@@ -75,7 +75,25 @@ export class CodexAgentSession implements AgentSessionLike {
             }
             yield message;
           }
-          if (event.type === "turn.completed") usage = event.usage;
+          if (event.type === "turn.completed") {
+            usage = event.usage;
+            turnCompleted = true;
+          }
+        }
+
+        if (this.closed) break;
+
+        if (!turnCompleted) {
+          const detail = lastReconnectNotice
+            ? `Codex stream ended before turn.completed after reconnect notice: ${lastReconnectNotice}`
+            : "Codex stream ended before turn.completed.";
+          yield { type: "error", error: detail };
+          yield {
+            type: "result",
+            success: false,
+            duration: Date.now() - started,
+          };
+          continue;
         }
 
         if (!emittedAssistantText) {
@@ -140,6 +158,19 @@ export class CodexAgentSession implements AgentSessionLike {
   }
 }
 
+export function buildCodexThreadOptions(runtimeConfig: RuntimeConfig, workspaceRoot: string): ThreadOptions {
+  return {
+    model: runtimeConfig.model,
+    modelReasoningEffort: runtimeConfig.reasoningEffort || DEFAULT_CODEX_REASONING_EFFORT,
+    sandboxMode: "workspace-write",
+    workingDirectory: workspaceRoot,
+    skipGitRepoCheck: true,
+    networkAccessEnabled: true,
+    webSearchMode: "live",
+    approvalPolicy: "never",
+  };
+}
+
 export class CodexEventNormalizer {
   private agentMessageTextById = new Map<string, string>();
 
@@ -150,10 +181,18 @@ export class CodexEventNormalizer {
     }
 
     if (event.type === "turn.failed") {
+      if (isCodexRecoverableTransportNotice(event.error.message)) {
+        fileLog("Agent", "Codex transport notice:", event.error.message);
+        return [];
+      }
       return [{ type: "error", error: event.error.message }];
     }
 
     if (event.type === "error") {
+      if (isCodexRecoverableTransportNotice(event.message)) {
+        fileLog("Agent", "Codex transport notice:", event.message);
+        return [];
+      }
       return [{ type: "error", error: event.message }];
     }
 
@@ -213,6 +252,10 @@ export class CodexEventNormalizer {
     }
 
     if (item.type === "error") {
+      if (isCodexRecoverableTransportNotice(item.message)) {
+        fileLog("Agent", "Codex transport notice:", item.message);
+        return [];
+      }
       return [{ type: "error", error: item.message }];
     }
 
@@ -227,6 +270,37 @@ export class CodexEventNormalizer {
     if (next.startsWith(previous)) return { content: next.slice(previous.length), mode: "delta" };
     return { content: next, mode: "full" };
   }
+}
+
+function parseCodexReconnectNotice(message: string): { attempt: number; total: number } | null {
+  const match = message.match(/^Reconnecting\.\.\.\s*(\d+)\/(\d+)\s*\(/);
+  if (!match) return null;
+  const attempt = Number(match[1]);
+  const total = Number(match[2]);
+  if (!Number.isFinite(attempt) || !Number.isFinite(total)) return null;
+  return { attempt, total };
+}
+
+export function isCodexRecoverableTransportNotice(message: string): boolean {
+  const parsed = parseCodexReconnectNotice(message);
+  if (parsed) return true;
+  return /^Falling back from WebSockets to HTTPS transport\./.test(message);
+}
+
+function codexRecoverableTransportNoticeFromEvent(event: ThreadEvent): string | null {
+  if (event.type === "turn.failed") {
+    return isCodexRecoverableTransportNotice(event.error.message) ? event.error.message : null;
+  }
+  if (event.type === "error") {
+    return isCodexRecoverableTransportNotice(event.message) ? event.message : null;
+  }
+  if (
+    (event.type === "item.started" || event.type === "item.updated" || event.type === "item.completed") &&
+    event.item.type === "error"
+  ) {
+    return isCodexRecoverableTransportNotice(event.item.message) ? event.item.message : null;
+  }
+  return null;
 }
 
 export function buildCodexWebAgentPrompt(content: string): string {

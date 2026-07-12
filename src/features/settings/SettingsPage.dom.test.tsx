@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { afterEach, beforeEach, test } from "node:test";
-import React from "react";
+import React, { act } from "react";
 import { SettingsPage } from "./SettingsPage";
 import { click, renderReact, setupDom } from "../../test/domTestUtils";
 
@@ -18,11 +18,18 @@ beforeEach(() => {
               provider: "codex",
               label: "Codex",
               defaultBaseUrl: "https://api.openai.com/v1",
-              recommendedModels: ["gpt-5.5"],
+              recommendedModels: ["gpt-5.6-terra", "gpt-5.6-sol", "gpt-5.6-luna"],
+              reasoningEfforts: [
+                { value: "low", label: "Low" },
+                { value: "medium", label: "Medium" },
+                { value: "high", label: "High" },
+                { value: "xhigh", label: "Extra high" },
+              ],
+              defaultReasoningEffort: "xhigh",
             },
           ],
         },
-        provider: { provider: "codex", model: "gpt-5.5", baseUrl: "https://api.openai.com/v1" },
+        provider: { provider: "codex", model: "gpt-5.6-terra", reasoningEffort: "xhigh", baseUrl: "https://api.openai.com/v1" },
         sorftime: { mcpUrl: "https://mcp.sorftime.com" },
         runtime: {
           webChatFallback: {
@@ -84,4 +91,30 @@ test("settings page keeps save buttons visible inside the modal", async () => {
   assert.match(text, /保存 Sorftime 配置/);
   assert.match(text, /测试/);
   assert.equal(rendered.container.querySelector(".settings-actions") !== null, true);
+});
+
+test("settings page exposes constrained GPT-5.6 and reasoning selectors", async () => {
+  const rendered = await renderReact(<SettingsPage onClose={() => undefined} />);
+  cleanup = rendered.cleanup;
+  await new Promise((resolve) => setTimeout(resolve, 20));
+
+  const selects = Array.from(rendered.container.querySelectorAll<HTMLSelectElement>("select"));
+  const model = selects.find((select) => select.value === "gpt-5.6-terra");
+  const reasoning = selects.find((select) => select.value === "xhigh");
+  assert.ok(model);
+  assert.ok(reasoning);
+  assert.deepEqual(Array.from(model.options).map((option) => option.value), [
+    "gpt-5.6-terra",
+    "gpt-5.6-sol",
+    "gpt-5.6-luna",
+  ]);
+  assert.deepEqual(Array.from(reasoning.options).map((option) => option.value), ["low", "medium", "high", "xhigh"]);
+  assert.equal(rendered.container.textContent?.includes("Ultra"), false);
+  assert.equal(rendered.container.textContent?.includes("Max"), false);
+
+  await act(async () => {
+    reasoning.value = "high";
+    reasoning.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  assert.equal(reasoning.value, "high");
 });

@@ -13,20 +13,23 @@ test("database settings win over environment fallback", () => {
   const config = resolveRuntimeConfigFromSources({
     dbSettings: {
       provider: "codex",
-      model: "gpt-5.4",
+      model: "gpt-5.6-terra",
+      reasoningEffort: "high",
       baseUrl: "https://db.example/v1",
       providerApiKey: "db-key",
       sorftimeMcpKey: "db-mcp-key",
     },
     env: {
       OPENAI_API_KEY: "env-key",
-      CODEX_MODEL: "env-model",
+      CODEX_MODEL: "gpt-5.6-sol",
+      CODEX_REASONING_EFFORT: "low",
       SORFTIME_MCP_KEY: "env-mcp-key",
     },
   });
 
   assert.equal(config.provider, "codex");
-  assert.equal(config.model, "gpt-5.4");
+  assert.equal(config.model, "gpt-5.6-terra");
+  assert.equal(config.reasoningEffort, "high");
   assert.equal(config.baseUrl, "https://db.example/v1");
   assert.equal(config.providerApiKey, "db-key");
   assert.equal(config.sorftimeMcpKey, "db-mcp-key");
@@ -37,7 +40,8 @@ test("environment is fallback when database settings are absent", () => {
     dbSettings: {},
     env: {
       OPENAI_API_KEY: "env-key",
-      CODEX_MODEL: "gpt-5.4",
+      CODEX_MODEL: "gpt-5.6-sol",
+      CODEX_REASONING_EFFORT: "medium",
       OPENAI_BASE_URL: "https://api.openai.com/v1",
       SORFTIME_MCP_KEY: "env-mcp-key",
     },
@@ -45,7 +49,8 @@ test("environment is fallback when database settings are absent", () => {
 
   assert.equal(config.provider, "codex");
   assert.equal(config.providerApiKey, "env-key");
-  assert.equal(config.model, "gpt-5.4");
+  assert.equal(config.model, "gpt-5.6-sol");
+  assert.equal(config.reasoningEffort, "medium");
   assert.equal(config.sorftimeMcpKey, "env-mcp-key");
 });
 
@@ -70,7 +75,8 @@ test("web runtime refuses environment provider key fallback", () => {
   const config = resolveRuntimeConfigFromSources({
     dbSettings: {
       provider: "codex",
-      model: "gpt-5.4",
+      model: "gpt-5.6-terra",
+      reasoningEffort: "high",
       sorftimeMcpKey: "db-mcp-key",
     },
     env: {
@@ -83,7 +89,8 @@ test("web runtime refuses environment provider key fallback", () => {
   });
 
   assert.equal(config.provider, "codex");
-  assert.equal(config.model, "gpt-5.4");
+  assert.equal(config.model, "gpt-5.6-terra");
+  assert.equal(config.reasoningEffort, "high");
   assert.equal(config.providerApiKey, undefined);
   assert.equal(config.sorftimeMcpKey, "db-mcp-key");
 });
@@ -104,7 +111,8 @@ test("web runtime ignores environment provider, model, and Sorftime MCP fallback
   });
 
   assert.equal(config.provider, "codex");
-  assert.equal(config.model, "gpt-5.4");
+  assert.equal(config.model, "gpt-5.6-terra");
+  assert.equal(config.reasoningEffort, "xhigh");
   assert.equal(config.baseUrl, undefined);
   assert.equal(config.providerApiKey, undefined);
   assert.equal(config.sorftimeMcpKey, undefined);
@@ -158,7 +166,8 @@ test("web runtime uses server fallback when explicitly enabled", () => {
     dbSettings: {},
     env: {
       OPENAI_API_KEY: "server-env-key",
-      CODEX_MODEL: "server-model",
+      CODEX_MODEL: "gpt-5.6-luna",
+      CODEX_REASONING_EFFORT: "low",
       SORFTIME_MCP_KEY: "env-mcp-key",
     },
     localSorftimeMcpKey: "local-mcp-key",
@@ -168,8 +177,22 @@ test("web runtime uses server fallback when explicitly enabled", () => {
   });
 
   assert.equal(config.providerApiKey, "server-env-key");
-  assert.equal(config.model, "server-model");
+  assert.equal(config.model, "gpt-5.6-luna");
+  assert.equal(config.reasoningEffort, "low");
   assert.equal(config.sorftimeMcpKey, "env-mcp-key");
+});
+
+test("unsupported legacy Codex settings fall back to Terra and xhigh", () => {
+  const config = resolveRuntimeConfigFromSources({
+    dbSettings: {
+      provider: "codex",
+      model: "gpt-5.5",
+    },
+    env: {},
+  });
+
+  assert.equal(config.model, "gpt-5.6-terra");
+  assert.equal(config.reasoningEffort, "xhigh");
 });
 
 test("web runtime can use local Sorftime MCP config when server fallback is enabled", () => {

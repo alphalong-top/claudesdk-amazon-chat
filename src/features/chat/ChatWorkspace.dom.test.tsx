@@ -34,6 +34,47 @@ test("workflow cards fill the composer without sending a message", async () => {
   assert.deepEqual(sent, []);
 });
 
+test("composer switches model and reasoning for future requests", async () => {
+  const selections: Array<{ model: string; reasoningEffort: string }> = [];
+  const rendered = await renderReact(
+    <ChatWorkspace
+      messages={[]}
+      status="ready"
+      executionOptions={{
+        models: ["gpt-5.6-terra", "gpt-5.6-sol", "gpt-5.6-luna"],
+        reasoningEfforts: [
+          { value: "low", label: "Low" },
+          { value: "xhigh", label: "Extra high" },
+        ],
+      }}
+      executionSelection={{ model: "gpt-5.6-terra", reasoningEffort: "xhigh" }}
+      onExecutionChange={(selection) => { selections.push(selection); }}
+      onSend={() => undefined}
+      onStop={() => undefined}
+    />,
+  );
+  cleanup = rendered.cleanup;
+
+  const model = rendered.container.querySelector<HTMLSelectElement>("select[aria-label='模型']");
+  const reasoning = rendered.container.querySelector<HTMLSelectElement>("select[aria-label='思考程度']");
+  assert.ok(model);
+  assert.ok(reasoning);
+
+  await act(async () => {
+    model.value = "gpt-5.6-sol";
+    model.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await act(async () => {
+    reasoning.value = "low";
+    reasoning.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+
+  assert.deepEqual(selections, [
+    { model: "gpt-5.6-sol", reasoningEffort: "xhigh" },
+    { model: "gpt-5.6-terra", reasoningEffort: "low" },
+  ]);
+});
+
 test("workflow cards show full command text without ellipsis-only code", async () => {
   const rendered = await renderReact(
     <ChatWorkspace messages={[]} status="ready" onSend={() => undefined} onStop={() => undefined} />,
@@ -120,7 +161,71 @@ test("renders failure reason from run status even without top-level error", asyn
   assert.equal(rendered.container.querySelector("[role='alert']") !== null, true);
 });
 
-test("shows a compact pending assistant state while waiting for streamed text", async () => {
+test("shows retry action for failed runs", async () => {
+  let retries = 0;
+  const rendered = await renderReact(
+    <ChatWorkspace
+      messages={[
+        {
+          id: "user-1",
+          role: "user",
+          parts: [{ type: "text", text: "继续分析" }],
+        },
+      ]}
+      status="ready"
+      runStatus={{
+        runId: "run-2",
+        status: "failed",
+        provider: "codex",
+        model: "gpt-5.5",
+        error: "stream disconnected before completion",
+      }}
+      onSend={() => undefined}
+      onStop={() => undefined}
+      onRetry={() => { retries += 1; }}
+    />,
+  );
+  cleanup = rendered.cleanup;
+
+  const retryButton = Array.from(rendered.container.querySelectorAll("button"))
+    .find((button) => button.textContent === "重试");
+  assert.ok(retryButton);
+  await click(retryButton);
+
+  assert.equal(retries, 1);
+});
+
+test("renders the rebuilt chat thread anatomy and icon composer action", async () => {
+  const rendered = await renderReact(
+    <ChatWorkspace
+      messages={[
+        {
+          id: "user-1",
+          role: "user",
+          parts: [{ type: "text", text: "分析这个产品" }],
+        },
+        {
+          id: "assistant-1",
+          role: "assistant",
+          parts: [{ type: "text", text: "可以，我会先检查数据源。" }],
+        },
+      ]}
+      status="ready"
+      onSend={() => undefined}
+      onStop={() => undefined}
+    />,
+  );
+  cleanup = rendered.cleanup;
+
+  assert.equal(rendered.container.querySelectorAll(".message-avatar").length, 2);
+  assert.equal(rendered.container.querySelectorAll(".message-stack").length, 2);
+  const sendButton = rendered.container.querySelector<HTMLButtonElement>(".composer-icon-button.primary-button");
+  assert.ok(sendButton);
+  assert.equal(sendButton.getAttribute("aria-label"), "发送消息");
+  assert.equal(sendButton.querySelector("svg") !== null, true);
+});
+
+test("shows an inline activity state while waiting for streamed text", async () => {
   const rendered = await renderReact(
     <ChatWorkspace
       messages={[
@@ -131,14 +236,32 @@ test("shows a compact pending assistant state while waiting for streamed text", 
         },
       ]}
       status="streaming"
+      runStatus={{
+        runId: "run-1",
+        status: "running",
+        provider: "codex",
+        model: "gpt-5.5",
+      }}
+      toolEvents={[
+        {
+          id: "tool-1",
+          runId: "run-1",
+          kind: "bash",
+          name: "keyword-research",
+          status: "running",
+          summary: "执行关键词调研工作流",
+          startedAt: Date.now() - 1300,
+        },
+      ]}
       onSend={() => undefined}
       onStop={() => undefined}
     />,
   );
   cleanup = rendered.cleanup;
 
-  assert.equal(rendered.container.textContent?.includes("正在生成回答"), true);
-  assert.equal(rendered.container.querySelector(".typing-dots") !== null, true);
+  assert.equal(rendered.container.textContent?.includes("执行关键词调研工作流"), true);
+  assert.equal(rendered.container.textContent?.includes("gpt-5.5"), true);
+  assert.equal(rendered.container.querySelector(".agent-activity-panel") !== null, true);
 });
 
 test("keeps separate assistant text parts readable", async () => {

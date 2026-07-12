@@ -296,6 +296,7 @@ async function callOpenAiCompatibleJson(input: {
   const url = apiUrl(input.runtimeConfig.baseUrl, "https://api.openai.com/v1", "/chat/completions");
   const body = {
     model: input.runtimeConfig.model,
+    reasoning_effort: input.runtimeConfig.reasoningEffort,
     messages: [
       {
         role: "system",
@@ -451,6 +452,7 @@ export async function runKeywordResearchWorkflow(input: KeywordWorkflowRunnerInp
       status: finished.status,
       provider: input.runtimeConfig.provider,
       model: input.runtimeConfig.model,
+      reasoningEffort: input.runtimeConfig.reasoningEffort,
       durationMs: (finished.finishedAt || Date.now()) - startedAt,
       error: finished.errorMessage || undefined,
     };
@@ -463,6 +465,7 @@ export async function runKeywordResearchWorkflow(input: KeywordWorkflowRunnerInp
     status: "running",
     provider: input.runtimeConfig.provider,
     model: input.runtimeConfig.model,
+    reasoningEffort: input.runtimeConfig.reasoningEffort,
   };
   await emit({ type: "run-status", data: runStatus });
 

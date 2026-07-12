@@ -18,8 +18,19 @@ export interface RunStatusData {
   status: "running" | "completed" | "failed" | "cancelled";
   provider: string;
   model: string;
+  reasoningEffort?: string;
   durationMs?: number;
   error?: string;
+}
+
+export interface ChatExecutionSelection {
+  model: string;
+  reasoningEffort: string;
+}
+
+export interface ChatExecutionOptions {
+  models: string[];
+  reasoningEfforts: Array<{ value: string; label: string }>;
 }
 
 export interface ArtifactCreatedData {

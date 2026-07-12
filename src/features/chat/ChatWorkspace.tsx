@@ -1,7 +1,16 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { ThreadPrimitive } from "@assistant-ui/react";
+import { Bot, ChevronDown, SendHorizontal, Square, UserRound } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import type { RunStatusData, WorkbenchMessage } from "../../types/workbench";
+import type {
+  ChatExecutionOptions,
+  ChatExecutionSelection,
+  RunStatusData,
+  ToolEventData,
+  WorkbenchMessage,
+} from "../../types/workbench";
+import { formatToolEventSummary, toolEventTone } from "../../lib/formatToolEvent";
 import { shouldShowSettingsLink } from "./chatErrors";
 import { commandMenuOpen, filterWorkflowCommands, workflowCommands, type WorkflowCommand } from "./workflowCommands";
 
@@ -54,44 +63,163 @@ function useStreamingDisplayText(text: string, streaming?: boolean): string {
   return streaming ? text.slice(0, visibleLength) : text;
 }
 
-function ChatMessageView({ message, streaming }: { message: WorkbenchMessage; streaming?: boolean }) {
+function formatElapsed(ms: number): string {
+  const seconds = Math.max(0, Math.round(ms / 1000));
+  if (seconds < 60) return `${seconds}秒`;
+  const minutes = Math.floor(seconds / 60);
+  const rest = seconds % 60;
+  return rest ? `${minutes}分${rest}秒` : `${minutes}分钟`;
+}
+
+function activityTitle(runStatus: RunStatusData | null | undefined, currentEvent: ToolEventData | null): string {
+  if (currentEvent) return formatToolEventSummary(currentEvent);
+  if (runStatus?.status === "running") return "智能体正在运行";
+  return "正在启动智能体";
+}
+
+function AgentActivityPanel({
+  runStatus,
+  events,
+}: {
+  runStatus?: RunStatusData | null;
+  events: ToolEventData[];
+}) {
+  const now = Date.now();
+  const orderedEvents = useMemo(() => [...events].sort((a, b) => a.startedAt - b.startedAt), [events]);
+  const latestEvents = orderedEvents.slice(-5).reverse();
+  const currentEvent = [...orderedEvents].reverse().find((event) => event.status === "running") || latestEvents[0] || null;
+  const startedAt = currentEvent?.startedAt || (runStatus?.durationMs ? now - runStatus.durationMs : null);
+  const elapsed = startedAt ? formatElapsed(now - startedAt) : null;
+  const completedCount = events.filter((event) => event.status === "done").length;
+  const failedCount = events.filter((event) => event.status === "failed").length;
+
+  return (
+    <div className="agent-activity-panel" aria-live="polite">
+      <div className="agent-activity-header">
+        <span className="agent-activity-pulse" aria-hidden="true" />
+        <div>
+          <strong>{activityTitle(runStatus, currentEvent)}</strong>
+          <small>
+            {currentEvent ? `${currentEvent.kind} · ${currentEvent.status}` : "等待首个进度事件"}
+            {elapsed ? ` · ${elapsed}` : ""}
+          </small>
+        </div>
+      </div>
+      <div className="agent-activity-meter" aria-hidden="true">
+        <span />
+      </div>
+      <div className="agent-activity-stats">
+        <span>{runStatus?.provider || "agent"}</span>
+        <span>{runStatus?.model || "准备中"}</span>
+        {runStatus?.reasoningEffort ? <span>{runStatus.reasoningEffort}</span> : null}
+        <span>{events.length ? `${events.length} 个事件` : "正在连接"}</span>
+        {completedCount ? <span>{completedCount} 已完成</span> : null}
+        {failedCount ? <span className="danger">{failedCount} 失败</span> : null}
+      </div>
+      <div className="agent-activity-list">
+        {latestEvents.length === 0 ? (
+          <div className="agent-activity-empty">
+            <span>正在建立运行通道，收到工具进度后会直接显示在这里。</span>
+          </div>
+        ) : latestEvents.map((event) => (
+          <div key={event.id} className={`agent-activity-item ${toolEventTone(event.status)}`}>
+            <span className="agent-activity-dot" />
+            <div>
+              <strong>{formatToolEventSummary(event)}</strong>
+              <small>{event.name}</small>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function ThreadFrame({
+  assistantUiRuntime,
+  autoScroll,
+  children,
+}: {
+  assistantUiRuntime?: boolean;
+  autoScroll: boolean;
+  children: ReactNode;
+}) {
+  if (!assistantUiRuntime) {
+    return <main className="message-scroll chat-thread-fallback">{children}</main>;
+  }
+
+  return (
+    <ThreadPrimitive.Root className="assistant-thread-root" data-assistant-ui="thread">
+      <ThreadPrimitive.Viewport className="message-scroll assistant-thread-viewport" autoScroll={autoScroll} turnAnchor="bottom">
+        {children}
+        <ThreadPrimitive.ScrollToBottom className="thread-scroll-button" aria-label="滚动到底部">
+          <ChevronDown aria-hidden="true" size={16} strokeWidth={2.4} />
+        </ThreadPrimitive.ScrollToBottom>
+      </ThreadPrimitive.Viewport>
+    </ThreadPrimitive.Root>
+  );
+}
+
+function ChatMessageView({
+  message,
+  streaming,
+  runStatus,
+  toolEvents,
+}: {
+  message: WorkbenchMessage;
+  streaming?: boolean;
+  runStatus?: RunStatusData | null;
+  toolEvents: ToolEventData[];
+}) {
   const text = useStreamingDisplayText(messageText(message), streaming && message.role === "assistant");
   if (!text) return null;
 
   return (
     <article className={`chat-message ${message.role}${streaming ? " streaming" : ""}`}>
-      <div className="message-role">
-        <span>{message.role === "user" ? "你" : "智能体"}</span>
-        {streaming ? <small>正在生成</small> : null}
+      <div className="message-avatar" aria-hidden="true">
+        {message.role === "user" ? <UserRound size={16} strokeWidth={2.3} /> : <Bot size={16} strokeWidth={2.3} />}
       </div>
-      <div className="message-body">
-        {message.role === "assistant" ? (
-          <>
-            <ReactMarkdown remarkPlugins={[remarkGfm]}>{text}</ReactMarkdown>
-            {streaming ? <span className="stream-cursor" aria-hidden="true" /> : null}
-          </>
-        ) : (
-          <p>{text}</p>
-        )}
+      <div className="message-stack">
+        <div className="message-role">
+          <span>{message.role === "user" ? "你" : "智能体"}</span>
+          {streaming ? <small>正在生成</small> : null}
+        </div>
+        <div className="message-body">
+          {message.role === "assistant" ? (
+            <>
+              <ReactMarkdown remarkPlugins={[remarkGfm]}>{text}</ReactMarkdown>
+              {streaming ? <AgentActivityPanel runStatus={runStatus} events={toolEvents} /> : null}
+              {streaming ? <span className="stream-cursor" aria-hidden="true" /> : null}
+            </>
+          ) : (
+            <p>{text}</p>
+          )}
+        </div>
       </div>
     </article>
   );
 }
 
-function PendingAssistantMessage() {
+function PendingAssistantMessage({
+  runStatus,
+  toolEvents,
+}: {
+  runStatus?: RunStatusData | null;
+  toolEvents: ToolEventData[];
+}) {
   return (
     <article className="chat-message assistant pending">
-      <div className="message-role">
-        <span>智能体</span>
-        <small>运行中</small>
+      <div className="message-avatar" aria-hidden="true">
+        <Bot size={16} strokeWidth={2.3} />
       </div>
-      <div className="message-body typing-indicator" aria-live="polite">
-        <span className="typing-dots" aria-hidden="true">
-          <i />
-          <i />
-          <i />
-        </span>
-        <span>正在生成回答</span>
+      <div className="message-stack">
+        <div className="message-role">
+          <span>智能体</span>
+          <small>运行中</small>
+        </div>
+        <div className="message-body pending-activity" aria-live="polite">
+          <AgentActivityPanel runStatus={runStatus} events={toolEvents} />
+        </div>
       </div>
     </article>
   );
@@ -102,15 +230,27 @@ export function ChatWorkspace({
   status,
   error,
   runStatus,
+  toolEvents = [],
+  executionOptions,
+  executionSelection,
+  onExecutionChange,
   onSend,
   onStop,
+  onRetry,
+  assistantUiRuntime = false,
 }: {
   messages: WorkbenchMessage[];
   status: string;
   error?: string | null;
   runStatus?: RunStatusData | null;
+  toolEvents?: ToolEventData[];
+  executionOptions?: ChatExecutionOptions | null;
+  executionSelection?: ChatExecutionSelection | null;
+  onExecutionChange?: (selection: ChatExecutionSelection) => void;
   onSend: (text: string) => Promise<void> | void;
   onStop: () => Promise<void> | void;
+  onRetry?: () => Promise<void> | void;
+  assistantUiRuntime?: boolean;
 }) {
   const [input, setInput] = useState("");
   const [activeCommandIndex, setActiveCommandIndex] = useState(0);
@@ -133,6 +273,7 @@ export function ChatWorkspace({
     return "";
   }, [error, runStatus?.status, runStatus?.error]);
   const showFailureBanner = !!error || runStatus?.status === "failed";
+  const canRetry = showFailureBanner && !busy && !!onRetry;
   const lastMessageWithTextIndex = useMemo(() => {
     for (let index = messages.length - 1; index >= 0; index -= 1) {
       if (messageText(messages[index])) return index;
@@ -150,10 +291,16 @@ export function ChatWorkspace({
     }, 0);
   }
 
-  async function submit(text = input.trim()) {
+  async function submit(text = input.trim() || textareaRef.current?.value.trim() || "") {
     if (!text || busy) return;
     setInput("");
+    if (textareaRef.current) textareaRef.current.value = "";
     await onSend(text);
+  }
+
+  function updateInputValue(value: string) {
+    setInput(value);
+    setActiveCommandIndex(0);
   }
 
   return (
@@ -165,11 +312,14 @@ export function ChatWorkspace({
         </div>
         <span className={`status-badge ${busy ? "active" : "ready"}`}>{busy ? "运行中" : "就绪"}</span>
       </header>
-      <main className="message-scroll">
+      <ThreadFrame assistantUiRuntime={assistantUiRuntime} autoScroll={hasMessages}>
         {!hasMessages ? (
           <div className="welcome-panel">
-            <h3>选择一个工作流开始</h3>
-            <p>主会话只保留对话与结论，工具调用、报告文件和证据链会在两侧面板中展开。</p>
+            <div className="welcome-copy">
+              <span>assistant-ui thread</span>
+              <h3>选择一个工作流开始</h3>
+              <p>主会话保留对话、结论和当前进度；报告文件与证据链在右侧和报告工作台中展开。</p>
+            </div>
             <div className="template-grid">
               {workflowCommands.map((item) => (
                 <button key={item.id} type="button" onClick={() => fillCommand(item)}>
@@ -189,12 +339,14 @@ export function ChatWorkspace({
                 key={message.id}
                 message={message}
                 streaming={busy && index === lastMessageWithTextIndex && message.role === "assistant"}
+                runStatus={runStatus}
+                toolEvents={toolEvents}
               />
             ))}
-            {showPendingAssistant ? <PendingAssistantMessage /> : null}
+            {showPendingAssistant ? <PendingAssistantMessage runStatus={runStatus} toolEvents={toolEvents} /> : null}
           </>
         )}
-      </main>
+      </ThreadFrame>
       <footer className="composer">
         {showFailureBanner ? (
           <div className="chat-error" role="alert">
@@ -202,7 +354,10 @@ export function ChatWorkspace({
               <strong>{errorTitle || "Agent run failed"}</strong>
               {errorDetail ? <span>{errorDetail}</span> : null}
             </div>
-            {error && shouldShowSettingsLink(error) ? <a href="/?workspace=settings">打开系统配置</a> : null}
+            <div className="chat-error-actions">
+              {canRetry ? <button type="button" className="secondary-button" onClick={onRetry}>重试</button> : null}
+              {error && shouldShowSettingsLink(error) ? <a href="/?workspace=settings">打开系统配置</a> : null}
+            </div>
           </div>
         ) : null}
         {showCommandMenu ? (
@@ -227,10 +382,8 @@ export function ChatWorkspace({
         <textarea
           ref={textareaRef}
           value={input}
-          onChange={(event) => {
-            setInput(event.target.value);
-            setActiveCommandIndex(0);
-          }}
+          onChange={(event) => updateInputValue(event.target.value)}
+          onInput={(event) => updateInputValue(event.currentTarget.value)}
           onKeyDown={(event) => {
             if (showCommandMenu && event.key === "ArrowDown") {
               event.preventDefault();
@@ -262,11 +415,50 @@ export function ChatWorkspace({
           rows={3}
         />
         <div className="composer-actions">
-          <span>输入 / 选择工作流；Enter 发送，Shift + Enter 换行</span>
+          <div className="composer-preferences">
+            {executionOptions && executionSelection && onExecutionChange ? (
+              <div className="execution-controls" role="group" aria-label="模型执行选项">
+                <label>
+                  <span>模型</span>
+                  <select
+                    aria-label="模型"
+                    title={executionSelection.model}
+                    value={executionSelection.model}
+                    disabled={busy}
+                    onChange={(event) => onExecutionChange({ ...executionSelection, model: event.target.value })}
+                  >
+                    {executionOptions.models.map((model) => (
+                      <option key={model} value={model}>{model}</option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  <span>思考</span>
+                  <select
+                    aria-label="思考程度"
+                    value={executionSelection.reasoningEffort}
+                    disabled={busy}
+                    onChange={(event) => onExecutionChange({ ...executionSelection, reasoningEffort: event.target.value })}
+                  >
+                    {executionOptions.reasoningEfforts.map((item) => (
+                      <option key={item.value} value={item.value}>{item.label}</option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+            ) : null}
+            <span className="composer-hint">输入 / 选择工作流；Enter 发送，Shift + Enter 换行</span>
+          </div>
           {busy ? (
-            <button type="button" className="secondary-button" onClick={onStop}>停止</button>
+            <button type="button" className="secondary-button composer-icon-button" onClick={onStop} aria-label="停止生成">
+              <Square aria-hidden="true" size={15} strokeWidth={2.5} />
+              <span>停止</span>
+            </button>
           ) : (
-            <button type="button" className="primary-button" onClick={() => submit()} disabled={!input.trim()}>发送</button>
+            <button type="button" className="primary-button composer-icon-button" onClick={() => submit()} disabled={!input.trim()} aria-label="发送消息">
+              <SendHorizontal aria-hidden="true" size={16} strokeWidth={2.5} />
+              <span>发送</span>
+            </button>
           )}
         </div>
       </footer>

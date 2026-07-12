@@ -143,3 +143,38 @@ Initialized Trellis workflow, routed keyword research through a backend runner, 
 ### Next Steps
 
 - None - task complete
+
+
+## Session 5: Report workbench and GPT-5.6 controls
+
+**Date**: 2026-07-12
+**Task**: Report workbench and GPT-5.6 controls
+**Branch**: `dev/amazonchat-workbench-rebuild`
+
+### Summary
+
+Made artifact reads explicit and read-only, rebuilt chat progress/report layout, upgraded Codex SDK to 0.144.1, added Terra/Sol/Luna and reasoning selectors, persisted effective reasoning, and verified tests/build/browser layouts.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `14df49d` | (see git log) |
+| `78d36ba` | (see git log) |
+| `c200220` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
